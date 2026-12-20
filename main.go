@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -276,7 +277,7 @@ func measure(parent context.Context, id, key string, s Settings) (string, string
 	cmd := exec.CommandContext(ctx, engine, flags(key, s)...)
 	cmd.Dir = dir
 	for _, v := range os.Environ() {
-		if !strings.HasPrefix(v, "WEB_PASSWORD=") && !strings.HasPrefix(v, "PWD=") {
+		if !strings.HasPrefix(v, "WEB_PASSWORD=") && !strings.HasPrefix(v, "WEB_USERNAME=") && !strings.HasPrefix(v, "PWD=") {
 			cmd.Env = append(cmd.Env, v)
 		}
 	}
@@ -316,13 +317,59 @@ func measure(parent context.Context, id, key string, s Settings) (string, string
 	}
 	return "error", "未找到对应测评结果", success
 }
+
+func loginName() string {
+	if name := os.Getenv("WEB_USERNAME"); name != "" {
+		return name
+	}
+	return "admin"
+}
+
+func listenAddress() (string, error) {
+	host, port := os.Getenv("WEB_HOST"), os.Getenv("WEB_PORT")
+	configured := host != "" || port != "" || os.Getenv("WEB_USERNAME") != ""
+	legacy := os.Getenv("WEB_ADDR")
+	if host == "" && port == "" && legacy != "" {
+		// Existing native configurations and the container's internal listener.
+		var err error
+		host, port, err = net.SplitHostPort(legacy)
+		if err != nil {
+			return "", fmt.Errorf("invalid WEB_ADDR")
+		}
+	} else {
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		if port == "" {
+			port = "8787"
+		}
+		if net.ParseIP(host) == nil {
+			return "", fmt.Errorf("WEB_HOST must be an IP address")
+		}
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return "", fmt.Errorf("WEB_PORT must be between 1 and 65535")
+	}
+	if name := loginName(); strings.ContainsAny(name, ":\r\n") || strings.TrimSpace(name) == "" {
+		return "", fmt.Errorf("invalid WEB_USERNAME")
+	}
+	password, set := os.LookupEnv("WEB_PASSWORD")
+	if !net.ParseIP(host).IsLoopback() && len(password) < 16 {
+		return "", fmt.Errorf("set WEB_PASSWORD (16+ bytes)")
+	}
+	if password == "" && (set || configured) {
+		return "", fmt.Errorf("WEB_PASSWORD is required")
+	}
+	return net.JoinHostPort(host, port), nil
+}
+
 func handler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if token := os.Getenv("WEB_PASSWORD"); token != "" {
 		u, p, _ := r.BasicAuth()
-		if u != "admin" || subtle.ConstantTimeCompare([]byte(p), []byte(token)) != 1 {
+		if u != loginName() || subtle.ConstantTimeCompare([]byte(p), []byte(token)) != 1 {
 			w.Header().Set("WWW-Authenticate", `Basic realm="GoECS"`)
 			http.Error(w, "请登录", 401)
 			return
@@ -456,6 +503,10 @@ func schedule() {
 }
 func main() {
 	syscall.Umask(0077)
+	addr, err := listenAddress()
+	if err != nil {
+		log.Fatal(err)
+	}
 	path, err := exec.LookPath("goecs")
 	if err != nil {
 		log.Fatal(err)
@@ -488,13 +539,6 @@ func main() {
 	var cancel context.CancelFunc
 	root, cancel = signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer cancel()
-	addr := os.Getenv("WEB_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:8787"
-	}
-	if !strings.HasPrefix(addr, "127.0.0.1:") && len(os.Getenv("WEB_PASSWORD")) < 16 {
-		log.Fatal("set WEB_PASSWORD (16+ characters)")
-	}
 	srv := http.Server{Addr: addr, Handler: http.NewCrossOriginProtection().Handler(http.HandlerFunc(handler)), ReadHeaderTimeout: 5 * time.Second}
 	go schedule()
 	go func() { <-root.Done(); srv.Shutdown(context.Background()) }()

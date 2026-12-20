@@ -13,7 +13,12 @@ for f in goecs goecs-web; do
  mv "/opt/goecs-web/$f.new" "/opt/goecs-web/$f"
 done
 if [ ! -f /etc/goecs-web.env ]; then
- (umask 077; echo "WEB_PASSWORD=$(openssl rand -hex 20)" > /etc/goecs-web.env)
+ (
+  umask 077
+  password=$(openssl rand -hex 20)
+  sed '/^WEB_PASSWORD=/d' env.example > /etc/goecs-web.env
+  printf 'WEB_PASSWORD=%s\n' "$password" >> /etc/goecs-web.env
+ )
 fi
 cat >/etc/systemd/system/goecs-web.service <<'EOF'
 [Unit]
@@ -36,4 +41,4 @@ systemctl daemon-reload
 systemctl enable goecs-web
 systemctl restart goecs-web
 systemctl is-active goecs-web
-echo "127.0.0.1:8787 · admin · password in /etc/goecs-web.env"
+echo "GoECS Web · access settings in /etc/goecs-web.env"

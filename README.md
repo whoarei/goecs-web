@@ -19,23 +19,39 @@ sudo sh install.sh
 sudo systemctl status goecs-web
 ```
 
-服务使用动态非特权用户，程序在 /opt/goecs-web，配置在 /etc/goecs-web.env，历史在 /var/lib/goecs-web。用 sudoedit 修改密码后重启服务。卸载时执行 sudo systemctl disable --now goecs-web，移除 /etc/systemd/system/goecs-web.service 后执行 sudo systemctl daemon-reload。程序、配置和记录保留供自行备份。
+服务使用动态非特权用户，程序在 /opt/goecs-web，历史在 /var/lib/goecs-web。首次安装按 [env.example](env.example) 创建 /etc/goecs-web.env 并生成随机密码。升级保留已有配置。用 `sudoedit /etc/goecs-web.env` 修改后执行 `sudo systemctl restart goecs-web`。卸载时执行 sudo systemctl disable --now goecs-web，移除 /etc/systemd/system/goecs-web.service 后执行 sudo systemctl daemon-reload。程序、配置和记录保留供自行备份。
 
 ## Docker Compose
 
-在源码目录或 Docker 安装包解压目录执行。已有 .env 时请保留原密码。
+在源码目录或 Docker 安装包解压目录执行。首次安装可复制 [env.example](env.example) 为 `.env` 并填写密码，也可用下列命令自动生成。已有 `.env` 时保留原配置。
 
 ```sh
-test -e .env || (umask 077; echo "WEB_PASSWORD=$(openssl rand -hex 20)" > .env)
+if [ ! -e .env ]; then
+  (set -e; umask 077
+   password=$(openssl rand -hex 20)
+   sed '/^WEB_PASSWORD=/d' env.example > .env
+   printf 'WEB_PASSWORD=%s\n' "$password" >> .env)
+fi
 docker compose up -d --build
 docker compose logs --tail 20
 ```
+
+修改 `.env` 后执行 `docker compose up -d` 重建受影响的容器。仅执行 `docker compose restart` 不会重新应用端口映射或环境变量。
 
 需要能访问 Docker Hub、Alpine 软件源和 GitHub。历史在 ./data，执行 docker compose down 后保留。请勿让多个实例共享同一个数据目录。Docker 读到的是容器的资源限制和网络环境，可能与宿主机不同。容器无需 privileged。
 
 ## 访问和使用
 
-两种安装方式都只向宿主机回环地址发布 8787。用户名 admin，密码查看服务器上的 /etc/goecs-web.env 或项目 .env 中的 WEB_PASSWORD。请勿将密码、原始报告或日志发到公开渠道。远程访问时，在电脑上建立 SSH 隧道，将 user@host 替换为实际登录地址。
+两种方式默认只允许本机访问。Docker Compose 读取项目目录的 `.env`，原生服务读取 `/etc/goecs-web.env`。旧配置只包含密码时会自动使用其他默认值。
+
+| 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `WEB_HOST` | `127.0.0.1` | 宿主机监听 IP。Docker 容器内部固定监听 `0.0.0.0:8787` |
+| `WEB_PORT` | `8787` | 浏览器访问的宿主机端口 |
+| `WEB_USERNAME` | `admin` | 登录用户名，不能包含冒号 |
+| `WEB_PASSWORD` | 无预设密码 | 填写独立随机密码，建议使用 20 字节随机数的十六进制表示 |
+
+请勿将密码、原始报告或日志发到公开渠道。远程访问时，在电脑上建立 SSH 隧道，将 user@host 替换为实际登录地址。修改宿主机端口后相应调整下方命令中最后一个端口。
 
 ```sh
 ssh -N -L 8787:127.0.0.1:8787 user@host
