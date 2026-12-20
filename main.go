@@ -38,6 +38,7 @@ type Step struct {
 	Seconds             int
 }
 type Run struct {
+	Settings           Settings
 	ID, Status, Source string
 	Start              time.Time
 	Steps              []Step
@@ -45,8 +46,41 @@ type Run struct {
 	Ping               map[string]Stats
 }
 type State struct {
-	Plan Plan
-	Runs []*Run
+	Settings Settings
+	Plan     Plan
+	Runs     []*Run
+}
+
+type Settings struct {
+	Language string
+	Upload   bool
+}
+
+func (s Settings) valid() bool {
+	return s.Language == "zh" || s.Language == "en"
+}
+
+func loadState(b []byte) (State, error) {
+	var next State
+	if err := json.Unmarshal(b, &next); err != nil {
+		return State{}, err
+	}
+	// Earlier versions always used Chinese with report upload disabled.
+	if next.Settings.Language == "" && !next.Settings.Upload {
+		next.Settings.Language = "zh"
+	}
+	if !next.Settings.valid() || !next.Plan.valid() {
+		return State{}, fmt.Errorf("invalid settings or plan")
+	}
+	for _, r := range next.Runs {
+		if r == nil {
+			return State{}, fmt.Errorf("invalid run")
+		}
+		if r.Settings.Language == "" {
+			r.Settings = Settings{Language: "zh"}
+		}
+	}
+	return next, nil
 }
 
 var state State
@@ -97,7 +131,7 @@ func launch(items []string, source string) error {
 		return fmt.Errorf("已有任务正在执行")
 	}
 	now := time.Now()
-	r := &Run{ID: strconv.FormatInt(now.UnixNano(), 10), Start: now, Status: "running", Source: source}
+	r := &Run{ID: strconv.FormatInt(now.UnixNano(), 10), Start: now, Status: "running", Source: source, Settings: state.Settings}
 	for _, k := range items {
 		r.Steps = append(r.Steps, Step{Key: k, Status: "waiting"})
 	}
@@ -128,7 +162,7 @@ func execute(ctx context.Context, r *Run) {
 		persist()
 		mu.Unlock()
 		start := time.Now()
-		result, reason, success := measure(ctx, r.ID, st.Key)
+		result, reason, success := measure(ctx, r.ID, st.Key, r.Settings)
 		mu.Lock()
 		if st.Key == "ping" {
 			b, _ := os.ReadFile(filepath.Join(r.ID, "ping", "report.json"))
@@ -164,8 +198,13 @@ func execute(ctx context.Context, r *Run) {
 	stop = nil
 	persist()
 }
-func flags(key string) []string {
-	args := []string{"-menu=false", "-lang=zh", "-upload=false", "-json=report.json", "-analysis=true"}
+func flags(key string, s Settings) []string {
+	lang := s.Language
+	// English GoECS switches Ping to international nodes and disables China routes.
+	if key == "ping" || key == "nt3" || key == "backtrace" {
+		lang = "zh"
+	}
+	args := []string{"-menu=false", "-lang=" + lang, "-upload=" + strconv.FormatBool(s.Upload), "-json=report.json", "-analysis=true"}
 	for _, k := range modules {
 		args = append(args, fmt.Sprintf("-%s=%t", k, key == k))
 	}
@@ -203,9 +242,9 @@ func pingStats(body string) map[string]Stats {
 	return out
 }
 
-var rate = regexp.MustCompile("成功率[:：] *([0-9.]+%)")
+var rate = regexp.MustCompile("(?i)(?:成功率|success(?: rate)?)[:：] *([0-9.]+%)")
 
-func measure(parent context.Context, id, key string) (string, string, string) {
+func measure(parent context.Context, id, key string, s Settings) (string, string, string) {
 	dir := filepath.Join(id, key)
 	if err := os.Mkdir(dir, 0700); err != nil {
 		return "error", err.Error(), ""
@@ -217,7 +256,7 @@ func measure(parent context.Context, id, key string) (string, string, string) {
 	defer f.Close()
 	ctx, cancel := context.WithTimeout(parent, 15*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, engine, flags(key)...)
+	cmd := exec.CommandContext(ctx, engine, flags(key, s)...)
 	cmd.Dir = dir
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(v, "WEB_PASSWORD=") && !strings.HasPrefix(v, "PWD=") {
@@ -309,6 +348,23 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if r.URL.Path == "/settings" {
+		var input struct {
+			Language string
+			Upload   *bool
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input) != nil || input.Upload == nil || !(Settings{Language: input.Language}).valid() {
+			http.Error(w, "Invalid language or upload option", 400)
+			return
+		}
+		previous := state.Settings
+		state.Settings = Settings{Language: input.Language, Upload: *input.Upload}
+		if err := save(); err != nil {
+			state.Settings = previous
+			http.Error(w, err.Error(), 500)
+		}
+		return
+	}
 	var p Plan
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || !p.valid() {
 		http.Error(w, "请检查项目、时间和间隔", 400)
@@ -363,8 +419,10 @@ func main() {
 		log.Fatal(err)
 	}
 	state.Plan = Plan{[]string{"ping", "tcp", "backtrace"}, "18:00", "23:59", 30, false}
+	state.Settings = Settings{Language: "zh"}
 	if b, e := os.ReadFile("state.json"); e == nil {
-		if json.Unmarshal(b, &state) != nil || !state.Plan.valid() {
+		state, err = loadState(b)
+		if err != nil {
 			log.Fatal("invalid state")
 		}
 		for _, r := range state.Runs {

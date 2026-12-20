@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -29,15 +30,60 @@ func TestPlan(t *testing.T) {
 }
 func TestFlags(t *testing.T) {
 	for _, key := range modules {
-		f := flags(key)
+		f := flags(key, Settings{Language: "zh"})
 		if !slices.Contains(f, "-upload=false") {
 			t.Fatal("upload")
+		}
+		en := flags(key, Settings{Language: "en", Upload: true})
+		china := key == "ping" || key == "backtrace" || key == "nt3"
+		if !slices.Contains(f, "-lang=zh") || !slices.Contains(en, "-upload=true") || slices.Contains(en, "-lang=en") == china {
+			t.Fatal(key, en)
 		}
 		for _, k := range modules {
 			if slices.Contains(f, "-"+k+"=true") != (k == key) {
 				t.Fatal(k)
 			}
 		}
+	}
+}
+func TestSettings(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("WEB_PASSWORD", "")
+	before := state
+	defer func() { state = before }()
+	var err error
+	state, err = loadState([]byte(`{"Plan":{"Items":["ping"]},"Runs":[{"ID":"7"}]}`))
+	zh := Settings{Language: "zh"}
+	if err != nil || state.Settings != zh || state.Runs[0].Settings != zh {
+		t.Fatal(err, state)
+	}
+	post := func(body string, want int) {
+		r := httptest.NewRequest("POST", "/settings", strings.NewReader(body))
+		r.Header.Set("X-Goecs", "1")
+		w := httptest.NewRecorder()
+		handler(w, r)
+		if w.Code != want {
+			t.Fatal(w.Code, body)
+		}
+	}
+	post(`{"Language":"fr","Upload":true}`, 400)
+	post(`{"Language":"en"}`, 400)
+	post(`{"Language":"en","Upload":true}`, 200)
+	b, err := os.ReadFile("state.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadState(b)
+	if err != nil || got.Settings != (Settings{"en", true}) || got.Runs[0].Settings != zh || got.Plan.Items[0] != "ping" {
+		t.Fatal(err, got)
+	}
+	post(`{"Language":"zh","Upload":false}`, 200)
+	if err = os.Mkdir("state.tmp", 0700); err != nil {
+		t.Fatal(err)
+	}
+	post(`{"Language":"en","Upload":true}`, 500)
+	if state.Settings != zh {
+		t.Fatal("rollback failed")
 	}
 }
 func TestPing(t *testing.T) {
