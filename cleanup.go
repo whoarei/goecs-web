@@ -1,0 +1,211 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+// Cleanup only accepts explicit IDs. Never turn an empty selection or a date
+// filter into a wildcard: another run may have finished since the preview.
+type cleanupRequest struct {
+	IDs     []string
+	Mode    string
+	Confirm bool
+}
+
+type cleanupPreview struct {
+	Count int
+	Files int
+	Bytes int64
+}
+
+const maxCleanupRuns = 500
+
+func (req cleanupRequest) valid() bool {
+	if len(req.IDs) == 0 || len(req.IDs) > maxCleanupRuns || (req.Mode != "files" && req.Mode != "runs") {
+		return false
+	}
+	seen := make(map[string]bool, len(req.IDs))
+	for _, id := range req.IDs {
+		n, err := strconv.ParseInt(id, 10, 64)
+		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != id || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
+}
+
+var errStale = errors.New("selection_changed")
+
+// Caller holds mu. Validate the entire selection before touching any files.
+// Retain the exact pointer for an active run; execute updates it in place.
+func (req cleanupRequest) nextState() (State, error) {
+	selected := make(map[string]bool, len(req.IDs))
+	for _, id := range req.IDs {
+		selected[id] = false
+	}
+	next := state
+	next.Runs = make([]*Run, 0, len(state.Runs))
+	for _, r := range state.Runs {
+		matched, requested := selected[r.ID]
+		if !requested {
+			next.Runs = append(next.Runs, r)
+			continue
+		}
+		if matched {
+			return State{}, errStale
+		}
+		switch r.Status {
+		case "ok", "partial", "canceled", "interrupted":
+		default:
+			return State{}, errStale
+		}
+		selected[r.ID] = true
+		if req.Mode == "files" {
+			if r.FilesCleared {
+				return State{}, errStale
+			}
+			copyRun := *r
+			copyRun.FilesCleared = true
+			next.Runs = append(next.Runs, &copyRun)
+		}
+	}
+	for _, matched := range selected {
+		if !matched {
+			return State{}, errStale
+		}
+	}
+	return next, nil
+}
+
+// An absent directory can be an interrupted cleanup. Allow the user to
+// finish removing its index entry, but never accept a symlink as a run root.
+func runDirectory(id string) (bool, error) {
+	info, err := os.Lstat(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.IsDir() {
+		return false, errStale
+	}
+	return true, nil
+}
+
+func (req cleanupRequest) preview() (cleanupPreview, error) {
+	mu.Lock()
+	_, err := req.nextState()
+	mu.Unlock()
+	result := cleanupPreview{Count: len(req.IDs)}
+	if err != nil {
+		return result, err
+	}
+	// Walking a large history must not stall progress updates or the scheduler.
+	for _, id := range req.IDs {
+		exists, err := runDirectory(id)
+		if err != nil {
+			return result, err
+		}
+		if !exists {
+			continue
+		}
+		err = filepath.WalkDir(id, func(_ string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.Type().IsRegular() {
+				info, err := d.Info()
+				if err != nil {
+					return err
+				}
+				result.Files++
+				result.Bytes += info.Size()
+			}
+			return nil
+		})
+		if err != nil {
+			return result, err
+		}
+	}
+	return result, nil
+}
+
+func (req cleanupRequest) apply() error {
+	mu.Lock()
+	defer mu.Unlock()
+	next, err := req.nextState()
+	if err != nil {
+		return err
+	}
+	var dirs []string
+	for _, id := range req.IDs {
+		exists, err := runDirectory(id)
+		if err != nil {
+			return err
+		}
+		if exists {
+			dirs = append(dirs, id)
+		}
+	}
+	// Reserve space for the new index before deleting anything. Do not copy
+	// report data. On an I/O error keep the old index so cleanup can be retried.
+	if err := prepareState(next); err != nil {
+		if info, statErr := os.Lstat("state.tmp"); statErr == nil && info.Mode().IsRegular() {
+			_ = os.Remove("state.tmp")
+		}
+		return err
+	}
+	defer os.Remove("state.tmp")
+	for _, id := range dirs {
+		if err := os.RemoveAll(id); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename("state.tmp", "state.json"); err != nil {
+		return err
+	}
+	state = next
+	return nil
+}
+
+func handleCleanup(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "POST required", 405)
+		return
+	}
+	var req cleanupRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&req) != nil || decoder.Decode(new(any)) != io.EOF || !req.valid() {
+		http.Error(w, "invalid_selection", 400)
+		return
+	}
+	var err error
+	result := cleanupPreview{Count: len(req.IDs)}
+	if req.Confirm {
+		err = req.apply()
+	} else {
+		result, err = req.preview()
+	}
+	if errors.Is(err, errStale) {
+		http.Error(w, errStale.Error(), 409)
+		return
+	}
+	if err != nil {
+		log.Printf("cleanup: %v", err)
+		http.Error(w, "cleanup_io_error", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}

@@ -102,6 +102,7 @@ func TestAPI(t *testing.T) {
 		{"/run", `{"Items":["ping","ping"]}`, 400},
 		{"/file?id=1&key=..&file=state.json", "", 404},
 		{"/state", "", 200},
+		{"/cleanup", `{"IDs":[],"Mode":"runs","Confirm":true}`, 400},
 	} {
 		r := httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
 		w := httptest.NewRecorder()

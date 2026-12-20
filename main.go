@@ -39,6 +39,7 @@ type Step struct {
 }
 type Run struct {
 	Settings           Settings
+	FilesCleared       bool `json:",omitempty"`
 	ID, Status, Source string
 	Start              time.Time
 	Steps              []Step
@@ -111,12 +112,15 @@ func (p Plan) due(t time.Time) bool {
 	start, _ := time.Parse("15:04", p.Start)
 	return s >= p.Start && s < p.End && (local.Hour()*60+local.Minute()-start.Hour()*60-start.Minute())%p.Interval == 0
 }
-func save() error {
-	b, err := json.Marshal(state)
+func prepareState(next State) error {
+	b, err := json.Marshal(next)
 	if err != nil {
 		return err
 	}
-	if err = os.WriteFile("state.tmp", b, 0600); err != nil {
+	return os.WriteFile("state.tmp", b, 0600)
+}
+func save() error {
+	if err := prepareState(state); err != nil {
 		return err
 	}
 	return os.Rename("state.tmp", "state.json")
@@ -318,6 +322,10 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Header.Get("X-Goecs") != "1" {
 		http.Error(w, "forbidden", 403)
+		return
+	}
+	if r.URL.Path == "/cleanup" {
+		handleCleanup(w, r)
 		return
 	}
 	if r.URL.Path == "/file" {
