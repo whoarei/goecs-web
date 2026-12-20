@@ -1,0 +1,9 @@
+/data/
+/.env
+/goecs
+/goecs-web
+/*.zip
+/*.log
+/*.json
+/goecs.txt
+/dist/

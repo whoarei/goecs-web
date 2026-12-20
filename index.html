@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoECS Web · 测评工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#172b38;background:#f3f6f8}header{background:#102635;color:white}main,header>div{max-width:1200px;margin:auto;padding:0 24px}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:68px}header strong{font-size:20px;letter-spacing:-.6px}svg{vertical-align:middle}header span{color:#9ec4cf}h1{font-size:26px;margin:28px 0 20px}h2{font-size:17px;margin:0}p{margin:6px 0;color:#627889}button,input,select{font:inherit;color:inherit;border:1px solid #d7e1e6;border-radius:8px;padding:8px 14px;background:white}button{cursor:pointer;font-weight:550}button:hover,.selected{background:#e6f7f3;border-color:#129986;color:#066658}button:disabled{opacity:.5;cursor:default}.primary{background:#087968;color:white;border-color:#087968}.grid{display:grid;grid-template-columns:310px 1fr;gap:18px}section,aside,dialog{border-radius:14px;border:1px solid #dfe7eb;background:white;padding:20px;min-width:0;margin-bottom:18px}aside{max-height:760px;overflow:auto;align-self:start}small,.muted{font-size:13px;color:#617687;font-weight:400}.history{width:100%;text-align:left;margin-top:10px}.pill{color:#067664;background:#def5ee;border-radius:6px;padding:3px 8px;font-size:12px}.warn{color:#99470f;background:#fff0dd}.bar{background:#e4eeef;border-radius:8px;height:7px;overflow:hidden;margin:14px 0}.bar div{background:#119c88;height:100%}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.card{border:1px solid #e0e9ec;border-radius:9px;padding:12px}.big{font-size:23px;font-weight:650}.line{padding:11px 0;border-top:1px solid #edf1f4}.link{color:#087968;padding:3px 8px;border:none}dialog{width:min(650px,96vw);margin:auto;color:inherit}dialog::backdrop{background:#081d2d77}.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}label{cursor:pointer}input{accent-color:#087968}input[type=time],input[type=number]{padding:6px;width:120px}pre{padding:16px;border-radius:10px;background:#102635;color:#dcfaf3;overflow:auto;max-height:60vh;line-height:1.7}#viewer{width:min(980px,96vw)}#notice{color:#a23a18}.empty{text-align:center;padding:38px 0}.empty svg{display:block;margin:auto auto 14px}.graph{width:100%;height:auto}.plot{overflow:auto}.graph{min-width:500px}summary{cursor:pointer}table{width:100%;text-align:left}td,th{padding:6px}footer{margin:14px 0 32px} @media(max-width:800px){.grid{display:flex;flex-direction:column-reverse;gap:0}aside{width:100%;max-height:340px}main,header>div{padding:0 12px}h1{font-size:21px;margin:16px 0}.checks{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr}.card{padding:8px}section{padding:14px}header span{font-size:11px}}
+</style>
+<header><div><strong><svg width="39" height="32" viewBox="0 0 39 32"><rect width="32" height="32" rx="9" fill="#57dfc5"/><path d="M4 17H10L14 8L19 24L23 14L25 17H29" stroke="#102635" stroke-width="2.4" fill="none"/></svg>GoECS Web</strong><span>v0.2.44　/　北京时间</span></div></header>
+<main>
+<div class=row><h1>测评工作台</h1><div><button onclick="configure(true)">定时计划</button> <button class=primary onclick="configure(false)">＋ 新建测评</button></div></div>
+<div id=notice role=alert></div>
+<section><div class=row><h2>三网延迟趋势</h2><small id=plan></small></div><div id=trend></div></section>
+<div class=grid><aside><div class=row><h2>测评历史</h2><small id=count></small></div><div id=historyList></div></aside><div id=detail></div></div>
+<footer class=muted>测量方向为当前服务器到测试节点 · 完整报告仅保存在本机 · 网络项目会访问第三方服务</footer>
+</main>
+<dialog id=editor><div class=row><h2 id=title></h2><button onclick="$('editor').close()">关闭</button></div>
+<p>按顺序执行，带宽和硬件测试可能影响正在运行的服务。</p>
+<div class=row style="margin-top:16px"><button onclick="choose(['ping','tcp','backtrace'])">晚高峰</button><button onclick="choose(['basic','cpu','memory','disk'])">硬件</button><button onclick="choose(Object.keys(names))">全部</button><button onclick="choose([])">清空</button></div>
+<div id=checks class=checks></div>
+<div id=schedule><label><input type=checkbox id=enable> 启用每日计划</label><div class=row style="margin:14px 0"><label>开始 <input type=time id=start></label><label>结束 <input type=time id=end></label><label>每 <input type=number min=5 max=240 id=interval> 分钟</label></div><p>北京时间，同日结束。遇到正在运行的任务自动跳过。</p></div>
+<div class=row><span id=error style="color:#a23a18"></span><button id=submit class=primary onclick="submitPlan()"></button></div></dialog>
+<dialog id=viewer><div class=row><h2 id=fileTitle></h2><div><a id=download>下载原文件</a> <button onclick="$('viewer').close()">关闭</button></div></div><pre id=raw></pre></dialog>
+<script>
+const $=id=>document.getElementById(id),names={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
+const labels={ok:'完成',running:'进行中',partial:'部分完成',skipped:'跳过',waiting:'等待',error:'失败',timeout:'超时',unavailable:'不可用',interrupted:'已中断',canceled:'已取消'}
+const ops=['电信','联通','移动'],colors=['#008877','#426bd8','#b76a15']
+let state={Runs:[]},id='',editing=false,prev='',blob,request=0
+const stamp=r=>new Date(r.Start).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(5,16)
+const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+(labels[s]||escapeHTML(s))+'</span>'
+async function api(url,body){
+ const res=await fetch('/'+url,{method:body?'POST':'GET',headers:{'X-Goecs':'1'},body:JSON.stringify(body)})
+ if(!res.ok)throw Error(await res.text())
+ return res.text()
+}
+function choose(keys){$('checks').innerHTML=Object.entries(names).map(([k,v])=>'<label><input type=checkbox value="'+k+'" '+(keys.includes(k)?'checked':'')+'> '+v+'</label>').join('')}
+function configure(plan){
+ editing=plan
+ const p=state.Plan
+ if(!p)return
+ choose(plan?p.Items:['ping','tcp','backtrace'])
+ $('title').textContent=plan?'定时计划':'新建测评'
+ $('submit').textContent=plan?'保存计划':'开始测评'
+ $('schedule').hidden=!plan
+ $('enable').checked=p.Enabled
+ $('start').value=p.Start;$('end').value=p.End;$('interval').value=p.Interval
+ $('error').textContent=''
+ $('editor').showModal()
+}
+async function submitPlan(){
+ const Items=[...document.querySelectorAll('#checks :checked')].map(e=>e.value)
+ const p={Items,Start:$('start').value,End:$('end').value,Interval:Number($('interval').value),Enabled:editing&&$('enable').checked}
+ $('submit').disabled=true
+ try{await api(editing?'plan':'run',p);if(!editing)id='';$('editor').close();await refresh()}catch(e){$('error').textContent=e.message}finally{$('submit').disabled=false}
+}
+function trend(){
+ const runs=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
+ if(!runs.length)return '<p style="margin:24px 0">还没有 Ping 样本。选择「晚高峰」预设，或设置每日计划自动采集。</p>'
+ const top=Math.max(10,...runs.flatMap(r=>Object.values(r.Ping).map(s=>s.P50)))
+ const x=i=>48+i*800/Math.max(1,runs.length-1), y=v=>154-v*130/top
+ let svg='<svg class=graph viewBox="0 0 900 190">'
+ for(let i=0;i<=2;i++){let v=top*i/2;svg+='<path stroke="#e5ecef" d="M48 '+y(v)+'H850"/><text fill="#607889" x="4" y="'+(y(v)+4)+'">'+v+'</text>'}
+ ops.forEach((op,j)=>{
+ let path=''
+ runs.forEach((r,i)=>{
+ const s=r.Ping[op];if(!s?.Count)return
+ const a=x(i),b=y(s.P50)
+ path+=(i&&runs[i-1].Ping[op]?.Count?'L':'M')+a+' '+b
+ svg+='<circle fill="'+colors[j]+'" r="4" cx="'+a+'" cy="'+b+'"><title>'+stamp(r)+' '+op+' '+s.P50+' ms</title></circle>'
+ })
+ svg+='<path fill="none" stroke-width="2" stroke="'+colors[j]+'" d="'+path+'"/>'
+ })
+ runs.forEach((r,i)=>{if(i%Math.ceil(runs.length/6)==0)svg+='<text text-anchor="middle" fill="#607889" font-size="12" y="180" x="'+x(i)+'">'+stamp(r)+'</text>'})
+ return '<p>'+ops.map((op,j)=>'<b style="color:'+colors[j]+'">● '+op+'</b>').join('　')+'　各地节点 P50（ms） · 最近 '+runs.length+' 次，按测评顺序</p><div class=plot>'+svg+'</svg></div>'
+}
+function render(){
+ const runs=state.Runs,p=state.Plan
+ $('plan').textContent=p.Enabled?'每日 '+p.Start+' – '+p.End+' · 每 '+p.Interval+' 分钟':'定时计划未开启'
+ $('trend').innerHTML=trend()
+ $('count').textContent=runs.length+' 次'
+ const r=runs.find(t=>t.ID==id)||runs[0]
+ id=r?.ID||''
+ $('historyList').innerHTML=runs.map(t=>'<button class="history '+(t.ID==id?'selected':'')+'" onclick="id=this.dataset.id;render()" data-id="'+t.ID+'"><div class=row>'+stamp(t)+badge(t.Status)+'</div><small>'+t.Source+' · '+t.Steps.length+' 个项目</small></button>').join('')||'<p>暂无记录</p>'
+ if(!r){$('detail').innerHTML='<section class=empty><h2>开始第一次测评</h2><p>可选择 14 个测评项目，结果按次归档。</p><button class=primary onclick="configure(false)">选择测评项目</button></section>';return}
+ const n=r.Steps.filter(s=>!['running','waiting','skipped','interrupted','canceled'].includes(s.Status)).length
+ let html='<section><div class=row><h2>'+stamp(r)+'　'+badge(r.Status)+'</h2><div>'+n+' / '+r.Steps.length+' 项已结束 '+(r.Status=='running'?'<button onclick="cancelRun()">停止</button>':'')+'</div></div><div class=bar><div style="width:'+100*n/r.Steps.length+'%"></div></div>'
+ if(r.Success)html+='<p>TCP 目标握手成功率　<b>'+r.Success+'</b></p>'
+ if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{
+ const s=r.Ping[o];return '<div class=card><b style="color:'+colors[i]+'">'+o+'</b><div class=big>'+(s?.Count?s.P50+' ms':'—')+'</div><small>P95 '+(s?.Count?s.P95+' ms':'—')+'<br>有效 '+(s?.Count||0)+' · 无读数 '+(s?.Missing||0)+'</small></div>'
+ }).join('')+'</div><p>按各运营商的节点延迟计算 P50 和 P95。9999 不计入分位数，无读数不等同于丢包。</p>'
+ html+=r.Steps.map(s=>'<div class="line row"><div>'+names[s.Key]+'　'+badge(s.Status)+' <small>'+(s.Seconds?s.Seconds+' 秒':'')+' '+escapeHTML(s.Reason)+'</small></div><div>'+(['ok','partial','unavailable'].includes(s.Status)?'<button class=link data-key="'+s.Key+'" onclick="view(this,true)">查看报告</button>':'')+(!['waiting','skipped'].includes(s.Status)?'<button class=link data-key="'+s.Key+'" onclick="view(this,false)">日志</button>':'')+'</div></div>').join('')
+ $('detail').innerHTML=html+'</section>'
+}
+async function cancelRun(){try{await api('stop?id='+id,{});refresh()}catch(e){$('notice').textContent=e.message}}
+async function view(b,json){
+ const k=b.dataset.key,file=json?'report.json':'output.log'
+ try{
+ const data=await api('file?id='+id+'&key='+k+'&file='+file)
+ $('fileTitle').textContent=names[k]+(json?' · 测评报告':' · 运行日志')
+ $('raw').textContent=(json?JSON.parse(data).text:data)?.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'')||'暂无输出'
+ if(blob)URL.revokeObjectURL(blob)
+ blob=URL.createObjectURL(new Blob([data],{type:'text/plain'}))
+ $('download').href=blob;$('download').download=id+'-'+k+'-'+file
+ $('viewer').showModal()
+ }catch(e){$('notice').textContent=e.message}
+}
+async function refresh(){
+ const ticket=++request
+ try{let data=await api('state');if(ticket!=request)return
+ $('notice').textContent=''
+ if(data!==prev){state=JSON.parse(data);state.Runs??=[];render();prev=data}
+ }catch(e){$('notice').textContent='读取失败 '+e.message}
+}
+refresh();setInterval(refresh,2000)
+</script></html>

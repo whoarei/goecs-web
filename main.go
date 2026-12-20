@@ -1,0 +1,404 @@
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+//go:embed index.html
+var page []byte
+
+var modules = strings.Fields("basic cpu memory disk ping tcp backtrace nt3 speed security ut email web tgdc")
+var aliases = map[string]string{"basic": "basics", "ut": "media", "nt3": "routes"}
+
+type Plan struct {
+	Items      []string
+	Start, End string
+	Interval   int
+	Enabled    bool
+}
+type Step struct {
+	Key, Status, Reason string
+	Seconds             int
+}
+type Run struct {
+	ID, Status, Source string
+	Start              time.Time
+	Steps              []Step
+	Success            string
+	Ping               map[string]Stats
+}
+type State struct {
+	Plan Plan
+	Runs []*Run
+}
+
+var state State
+var mu sync.Mutex
+var stop context.CancelFunc
+var root context.Context
+var engine string
+var workers sync.WaitGroup
+var zone = time.FixedZone("CST", 8*3600)
+var clock = regexp.MustCompile("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+func (p Plan) valid() bool {
+	seen := map[string]bool{}
+	for _, k := range p.Items {
+		if seen[k] || !slices.Contains(modules, k) {
+			return false
+		}
+		seen[k] = true
+	}
+	return len(seen) > 0 && (!p.Enabled || (clock.MatchString(p.Start) && clock.MatchString(p.End) && p.Start < p.End && p.Interval >= 5 && p.Interval <= 240))
+}
+func (p Plan) due(t time.Time) bool {
+	if !p.Enabled {
+		return false
+	}
+	local := t.In(zone)
+	s := local.Format("15:04")
+	start, _ := time.Parse("15:04", p.Start)
+	return s >= p.Start && s < p.End && (local.Hour()*60+local.Minute()-start.Hour()*60-start.Minute())%p.Interval == 0
+}
+func save() error {
+	b, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile("state.tmp", b, 0600); err != nil {
+		return err
+	}
+	return os.Rename("state.tmp", "state.json")
+}
+func persist() {
+	if err := save(); err != nil {
+		log.Printf("save: %v", err)
+	}
+}
+func launch(items []string, source string) error {
+	if stop != nil || root.Err() != nil {
+		return fmt.Errorf("已有任务正在执行")
+	}
+	now := time.Now()
+	r := &Run{ID: strconv.FormatInt(now.UnixNano(), 10), Start: now, Status: "running", Source: source}
+	for _, k := range items {
+		r.Steps = append(r.Steps, Step{Key: k, Status: "waiting"})
+	}
+	if err := os.Mkdir(r.ID, 0700); err != nil {
+		return err
+	}
+	state.Runs = append([]*Run{r}, state.Runs...)
+	if err := save(); err != nil {
+		state.Runs = state.Runs[1:]
+		return err
+	}
+	ctx, cancel := context.WithCancel(root)
+	stop = cancel
+	workers.Add(1)
+	go execute(ctx, r)
+	return nil
+}
+func execute(ctx context.Context, r *Run) {
+	defer workers.Done()
+	status := "ok"
+	for i := range r.Steps {
+		if ctx.Err() != nil {
+			break
+		}
+		mu.Lock()
+		st := &r.Steps[i]
+		st.Status = "running"
+		persist()
+		mu.Unlock()
+		start := time.Now()
+		result, reason, success := measure(ctx, r.ID, st.Key)
+		mu.Lock()
+		if st.Key == "ping" {
+			b, _ := os.ReadFile(filepath.Join(r.ID, "ping", "report.json"))
+			var report struct{ Text string }
+			if json.Unmarshal(b, &report) == nil {
+				r.Ping = pingStats(report.Text)
+			}
+		}
+		st.Seconds = int(time.Since(start).Seconds())
+		st.Status = result
+		st.Reason = reason
+		if success != "" {
+			r.Success = success
+		}
+		if result != "ok" {
+			status = "partial"
+		}
+		persist()
+		mu.Unlock()
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if ctx.Err() != nil {
+		status = "canceled"
+		for i, s := range r.Steps {
+			if s.Status == "waiting" {
+				r.Steps[i].Status = "skipped"
+			}
+		}
+	}
+	r.Status = status
+	stop()
+	stop = nil
+	persist()
+}
+func flags(key string) []string {
+	args := []string{"-menu=false", "-lang=zh", "-upload=false", "-json=report.json", "-analysis=true"}
+	for _, k := range modules {
+		args = append(args, fmt.Sprintf("-%s=%t", k, key == k))
+	}
+	return args
+}
+
+type Stats struct{ Count, Missing, P50, P95 int }
+
+var point = regexp.MustCompile(`(电信|移动|联通)[^\s|]+[ \t]+([0-9]+)[ \t]*(?:\||$)`)
+
+func pingStats(body string) map[string]Stats {
+	out := map[string]Stats{}
+	samples := map[string][]int{}
+	for _, line := range strings.Split(body, "\n") {
+		for _, m := range point.FindAllStringSubmatch(strings.TrimSpace(line), -1) {
+			k := m[1]
+			n, _ := strconv.Atoi(m[2])
+			s := out[k]
+			if n >= 9999 {
+				s.Missing++
+			} else {
+				samples[k] = append(samples[k], n)
+				s.Count++
+			}
+			out[k] = s
+		}
+	}
+	for k, a := range samples {
+		slices.Sort(a)
+		s := out[k]
+		s.P50 = a[(len(a)-1)/2]
+		s.P95 = a[(len(a)*95-1)/100]
+		out[k] = s
+	}
+	return out
+}
+
+var rate = regexp.MustCompile("成功率[:：] *([0-9.]+%)")
+
+func measure(parent context.Context, id, key string) (string, string, string) {
+	dir := filepath.Join(id, key)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		return "error", err.Error(), ""
+	}
+	f, err := os.Create(filepath.Join(dir, "output.log"))
+	if err != nil {
+		return "error", err.Error(), ""
+	}
+	defer f.Close()
+	ctx, cancel := context.WithTimeout(parent, 15*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, engine, flags(key)...)
+	cmd.Dir = dir
+	for _, v := range os.Environ() {
+		if !strings.HasPrefix(v, "WEB_PASSWORD=") && !strings.HasPrefix(v, "PWD=") {
+			cmd.Env = append(cmd.Env, v)
+		}
+	}
+	cmd.Stdout = f
+	cmd.Stderr = f
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	err = cmd.Run()
+	if parent.Err() != nil {
+		return "canceled", "", ""
+	}
+	if ctx.Err() != nil {
+		return "timeout", "超过 15 分钟", ""
+	}
+	if err != nil {
+		return "error", err.Error(), ""
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "report.json"))
+	var report struct {
+		Text     string
+		Sections []struct {
+			Name, Status, Reason string
+			Enabled              bool
+		}
+	}
+	if err != nil || json.Unmarshal(b, &report) != nil {
+		return "error", "未生成有效 JSON 报告", ""
+	}
+	success := ""
+	if m := rate.FindStringSubmatch(report.Text); key == "tcp" && len(m) > 1 {
+		success = m[1]
+	}
+	for _, s := range report.Sections {
+		if s.Enabled && (s.Name == key || s.Name == aliases[key]) {
+			return s.Status, s.Reason, success
+		}
+	}
+	return "error", "未找到对应测评结果", success
+}
+func handler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if token := os.Getenv("WEB_PASSWORD"); token != "" {
+		u, p, _ := r.BasicAuth()
+		if u != "admin" || subtle.ConstantTimeCompare([]byte(p), []byte(token)) != 1 {
+			w.Header().Set("WWW-Authenticate", `Basic realm="GoECS"`)
+			http.Error(w, "请登录", 401)
+			return
+		}
+	}
+	if r.URL.Path == "/" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(page)
+		return
+	}
+	if r.Header.Get("X-Goecs") != "1" {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	if r.URL.Path == "/file" {
+		q := r.URL.Query()
+		id, k, file := q.Get("id"), q.Get("key"), q.Get("file")
+		if _, err := strconv.ParseUint(id, 10, 64); err != nil || !slices.Contains(modules, k) || (file != "report.json" && file != "output.log") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		http.ServeFile(w, r, filepath.Join(id, k, file))
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if r.URL.Path == "/state" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(state)
+		return
+	}
+	if r.Method != "POST" {
+		http.Error(w, "POST required", 405)
+		return
+	}
+	if r.URL.Path == "/stop" {
+		if stop != nil && r.URL.Query().Get("id") == state.Runs[0].ID {
+			stop()
+		}
+		return
+	}
+	var p Plan
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || !p.valid() {
+		http.Error(w, "请检查项目、时间和间隔", 400)
+		return
+	}
+	switch r.URL.Path {
+	case "/run":
+		if err := launch(p.Items, "手动"); err != nil {
+			http.Error(w, err.Error(), 409)
+		}
+	case "/plan":
+		old := state.Plan
+		state.Plan = p
+		if err := save(); err != nil {
+			state.Plan = old
+			http.Error(w, err.Error(), 500)
+		}
+	default:
+		http.NotFound(w, r)
+	}
+}
+func schedule() {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	var last int64
+	for {
+		select {
+		case <-root.Done():
+			return
+		case t := <-tick.C:
+			mu.Lock()
+			if minute := t.Unix() / 60; minute != last && state.Plan.due(t) {
+				last = minute
+				if len(state.Runs) == 0 || state.Runs[0].Start.Unix()/60 != minute {
+					if err := launch(state.Plan.Items, "定时"); err != nil {
+						log.Print(err)
+					}
+				}
+			}
+			mu.Unlock()
+		}
+	}
+}
+func main() {
+	syscall.Umask(0077)
+	path, err := exec.LookPath("goecs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	engine, err = filepath.Abs(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	state.Plan = Plan{[]string{"ping", "tcp", "backtrace"}, "18:00", "23:59", 30, false}
+	if b, e := os.ReadFile("state.json"); e == nil {
+		if json.Unmarshal(b, &state) != nil || !state.Plan.valid() {
+			log.Fatal("invalid state")
+		}
+		for _, r := range state.Runs {
+			if r.Status == "running" {
+				r.Status = "interrupted"
+				for i, s := range r.Steps {
+					if s.Status == "running" || s.Status == "waiting" {
+						r.Steps[i].Status = "interrupted"
+					}
+				}
+			}
+		}
+		persist()
+	} else if !os.IsNotExist(e) {
+		log.Fatal(e)
+	}
+	var cancel context.CancelFunc
+	root, cancel = signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer cancel()
+	addr := os.Getenv("WEB_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8787"
+	}
+	if !strings.HasPrefix(addr, "127.0.0.1:") && len(os.Getenv("WEB_PASSWORD")) < 16 {
+		log.Fatal("set WEB_PASSWORD (16+ characters)")
+	}
+	srv := http.Server{Addr: addr, Handler: http.NewCrossOriginProtection().Handler(http.HandlerFunc(handler)), ReadHeaderTimeout: 5 * time.Second}
+	go schedule()
+	go func() { <-root.Done(); srv.Shutdown(context.Background()) }()
+	log.Print(addr)
+	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
+	mu.Lock()
+	mu.Unlock()
+	workers.Wait()
+}
