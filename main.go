@@ -30,11 +30,14 @@ var modules = strings.Fields("basic cpu memory disk ping tcp backtrace nt3 speed
 var aliases = map[string]string{"basic": "basics", "ut": "media", "nt3": "routes"}
 
 type Plan struct {
-	Items      []string
-	Start, End string
-	Interval   int
-	Enabled    bool
-	Configured bool `json:",omitempty"`
+	Items           []string
+	Start, End      string
+	DurationMinutes int64  `json:",omitempty"`
+	Unlimited       bool   `json:",omitempty"`
+	StartDate       string `json:",omitempty"`
+	Interval        int
+	Enabled         bool
+	Configured      bool `json:",omitempty"`
 }
 type Step struct {
 	Key, Status, Reason string
@@ -89,6 +92,11 @@ func loadState(b []byte) (State, error) {
 	if _, err := loadZone(next.Settings.TimeZone); err != nil {
 		return State{}, err
 	}
+	if next.Plan.Enabled && next.Plan.continuous() {
+		if _, err := time.Parse(time.DateOnly, next.Plan.StartDate); err != nil {
+			return State{}, err
+		}
+	}
 	for _, r := range next.Runs {
 		if r == nil {
 			return State{}, fmt.Errorf("invalid run")
@@ -116,11 +124,30 @@ func (p Plan) valid() bool {
 		}
 		seen[k] = true
 	}
-	return len(seen) > 0 && (!p.Enabled || p.validWindow())
+	return len(seen) > 0 && ((!p.Enabled && p.DurationMinutes == 0 && !p.Unlimited) || p.validWindow())
+}
+
+const dayMinutes = 24 * 60
+
+func (p Plan) continuous() bool {
+	return p.Unlimited || p.DurationMinutes >= dayMinutes
 }
 
 func (p Plan) validWindow() bool {
-	return clock.MatchString(p.Start) && clock.MatchString(p.End) && p.Start != p.End && p.Interval >= 5 && p.Interval <= 240
+	if !clock.MatchString(p.Start) || p.Interval < 5 || p.Interval > 240 || p.DurationMinutes < 0 {
+		return false
+	}
+	if p.Unlimited {
+		return p.DurationMinutes == 0 && p.End == ""
+	}
+	if !clock.MatchString(p.End) {
+		return false
+	}
+	// Older daily plans only stored the two clock times.
+	if p.DurationMinutes == 0 {
+		return p.Start != p.End
+	}
+	return (clockMinute(p.Start)+int(p.DurationMinutes%dayMinutes))%dayMinutes == clockMinute(p.End)
 }
 
 func clockMinute(value string) int {
@@ -128,18 +155,56 @@ func clockMinute(value string) int {
 	return t.Hour()*60 + t.Minute()
 }
 
-func (p Plan) due(t time.Time, zone *time.Location) bool {
+// A long window starts at the next occurrence of Start. Preserve the anchor
+// across restarts and edits so that saving a plan does not restart its clock.
+func (p *Plan) anchor(previous Plan, local time.Time) {
+	p.StartDate = ""
+	if !p.Enabled || !p.continuous() {
+		return
+	}
+	if previous.Enabled && previous.continuous() && previous.Start == p.Start && previous.StartDate != "" {
+		p.StartDate = previous.StartDate
+		return
+	}
+	if local.Format("15:04") > p.Start {
+		local = local.AddDate(0, 0, 1)
+	}
+	p.StartDate = local.Format(time.DateOnly)
+}
+
+// Use calendar minutes in the selected zone, just like the daily schedule.
+// Only daily windows wrap at 24 hours; longer runs never reset at midnight.
+func (p Plan) timing(t time.Time, zone *time.Location) (due, expired bool) {
 	if !p.Enabled || !p.validWindow() {
-		return false
+		return false, false
 	}
 	local := t.In(zone)
-	// Measure wall-clock minutes since the most recent start, including
-	// yesterday's start for the post-midnight part of an overnight window.
-	const day = 24 * 60
 	start := clockMinute(p.Start)
-	duration := (clockMinute(p.End) - start + day) % day
-	elapsed := (local.Hour()*60 + local.Minute() - start + day) % day
-	return elapsed < duration && elapsed%p.Interval == 0
+	elapsed := int64(local.Hour()*60 + local.Minute() - start)
+	duration := p.DurationMinutes
+	if p.continuous() {
+		first, err := time.Parse(time.DateOnly, p.StartDate)
+		if err != nil {
+			return false, false
+		}
+		today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+		elapsed += (today.Unix() - first.Unix()) / 60
+		if !p.Unlimited && elapsed >= duration {
+			return false, true
+		}
+	} else {
+		duration = int64((clockMinute(p.End) - start + dayMinutes) % dayMinutes)
+		elapsed = (elapsed + dayMinutes) % dayMinutes
+		if elapsed >= duration {
+			return false, false
+		}
+	}
+	return elapsed >= 0 && elapsed%int64(p.Interval) == 0, false
+}
+
+func (p Plan) due(t time.Time, zone *time.Location) bool {
+	due, _ := p.timing(t, zone)
+	return due
 }
 func prepareState(next State) error {
 	b, err := json.Marshal(next)
@@ -472,12 +537,14 @@ func handler(w http.ResponseWriter, r *http.Request) {
 // older clients and for drafts where only unrelated fields were changed.
 func savePreferences(w http.ResponseWriter, settings Settings, plan Plan, name *string) {
 	if name != nil {
-		if _, err := loadZone(*name); err != nil {
-			http.Error(w, "invalid_time_zone", 400)
-			return
-		}
 		settings.TimeZone = *name
 	}
+	zone, err := loadZone(settings.TimeZone)
+	if err != nil {
+		http.Error(w, "invalid_time_zone", 400)
+		return
+	}
+	plan.anchor(state.Plan, time.Now().In(zone))
 	previous := state
 	state.Settings, state.Plan = settings, plan
 	if err := save(); err != nil {
@@ -506,7 +573,13 @@ func schedule() {
 					continue
 				}
 			}
-			if minute := t.Unix() / 60; minute != last && state.Plan.due(t, zone) {
+			due, expired := state.Plan.timing(t, zone)
+			if expired {
+				state.Plan.Enabled = false
+				state.Plan.StartDate = ""
+				persist()
+			}
+			if minute := t.Unix() / 60; minute != last && due {
 				last = minute
 				if len(state.Runs) == 0 || state.Runs[0].Start.Unix()/60 != minute {
 					if err := launch(state.Plan.Items, "定时"); err != nil {

@@ -89,6 +89,82 @@ func TestOvernightPlanAPI(t *testing.T) {
 	assertHistorySaved(t)
 }
 
+func TestContinuousSchedule(t *testing.T) {
+	zone, err := loadZone("Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := time.Date(2026, 12, 31, 23, 50, 0, 0, zone)
+	p := Plan{Items: []string{"ping"}, Start: "23:50", End: "23:50", DurationMinutes: 48 * 60, Interval: 17, Enabled: true}
+	p.anchor(Plan{}, first)
+	if !p.valid() || p.StartDate != "2026-12-31" {
+		t.Fatal(p)
+	}
+	for m := -1; m <= 3*dayMinutes; m++ {
+		at := first.Add(time.Duration(m) * time.Minute).UTC()
+		due, expired := p.timing(at, zone)
+		if due != (m >= 0 && m < 2*dayMinutes && m%17 == 0) || expired != (m >= 2*dayMinutes) {
+			t.Fatalf("minute %d due=%v expired=%v", m, due, expired)
+		}
+	}
+	// The same end clock can represent a full day, several days or no end.
+	p.DurationMinutes = dayMinutes
+	if due, expired := p.timing(first.Add(24*time.Hour), zone); due || !expired {
+		t.Fatal("24h end must be exclusive")
+	}
+	p.DurationMinutes = dayMinutes + 1
+	if p.valid() {
+		t.Fatal("accepted inconsistent end")
+	}
+	p.End = "23:51"
+	if !p.valid() {
+		t.Fatal("24 hours and 1 minute")
+	}
+	p.Unlimited = true
+	p.End = ""
+	p.DurationMinutes = 0
+	if !p.valid() {
+		t.Fatal("unlimited schedule")
+	}
+	if due, expired := p.timing(first.Add(17*365*24*time.Hour), zone); !due || expired {
+		t.Fatal("stopped unlimited schedule")
+	}
+	p.anchor(Plan{}, first.Add(time.Minute))
+	if p.StartDate != "2027-01-01" || p.due(first, zone) {
+		t.Fatal("missed start must roll forward", p)
+	}
+}
+
+func TestLongPlanPersistence(t *testing.T) {
+	cleanupFixture(t)
+	post := func(body string, want int) {
+		r := httptest.NewRequest("POST", "/plan", strings.NewReader(body))
+		r.Header.Set("X-Goecs", "1")
+		w := httptest.NewRecorder()
+		handler(w, r)
+		if w.Code != want {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
+	const body = `{"Items":["ping"],"Start":"20:00","End":"02:30","Interval":15,"Enabled":true,"DurationMinutes":3270}`
+	post(body, 200)
+	if state.Plan.DurationMinutes != 3270 || state.Plan.StartDate == "" {
+		t.Fatal(state.Plan)
+	}
+	assertHistorySaved(t)
+	state.Plan.StartDate = "2025-01-01"
+	post(body, 200)
+	if state.Plan.StartDate != "2025-01-01" {
+		t.Fatal("restarted an existing window")
+	}
+	post(`{"Items":["ping"],"Start":"20:00","End":"20:00","Interval":15,"Enabled":true,"DurationMinutes":-1}`, 400)
+	post(`{"Items":["ping"],"Start":"20:00","Interval":15,"Enabled":true,"Unlimited":true}`, 200)
+	if !state.Plan.Unlimited || !state.Plan.Enabled || state.Plan.End != "" {
+		t.Fatal(state.Plan)
+	}
+	assertHistorySaved(t)
+}
+
 func TestDisabledWindowPersistsAfterSave(t *testing.T) {
 	cleanupFixture(t)
 	body := `{"Items":["ping","tcp","backtrace"],"Start":"18:00","End":"23:59","Interval":30,"Enabled":false}`

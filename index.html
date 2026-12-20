@@ -101,6 +101,14 @@ dialog::backdrop{background:#081d2d77}
 .durationBox input{flex:1;height:34px;padding:2px 0 2px 4px;border:0}
 .durationBox label{white-space:nowrap}
 .durationBox label:first-of-type{padding-right:8px;border-right:1px solid var(--rule)}
+.timeFields .unlimited{display:flex;align-items:center;gap:4px;color:var(--teal)}
+.timeFields .unlimited input{width:15px;height:15px;padding:0}
+.durationBox:has(:disabled),.timeFields input:disabled{background:#f3f6f8;color:#82949e}
+.durationBox input:first-child{flex:1.4}
+.durationBox:has(:disabled)>*{display:none}
+.durationBox:has(:disabled)::before{content:"∞";font-size:24px;line-height:1}
+#nextDay{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#windowPreview{overflow-wrap:anywhere}
 @media(max-width:1040px){.timeFields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){
  .timeFields{gap:8px}
@@ -258,7 +266,7 @@ button.destructive:hover{background:#952819}
  <form id=schedulePage hidden novalidate><fieldset>
   <section>
    <div class=row>
-    <h2 data-en="Daily schedule">每日计划</h2>
+    <h2 id=planKind>定时计划</h2>
     <label class=checkLine><input type=checkbox id=enable><span data-en="Enable schedule">启用定时测评</span></label>
    </div>
    <div class="row zoneField">
@@ -273,16 +281,16 @@ button.destructive:hover{background:#952819}
      <input type=time id=start required>
     </div>
     <div>
-     <div class=fieldLabel id=durationLabel data-en="Duration">持续时间</div>
+     <div class=fieldLabel><span id=durationLabel data-en="Duration">持续时间</span><label class=unlimited><input type=checkbox id=unlimited><span data-en="No end">不限时</span></label></div>
      <div class=durationBox role=group aria-labelledby=durationLabel>
-      <input type=number id=durationHours min=0 max=23 step=1 required inputmode=numeric>
+      <input type=number id=durationHours min=0 step=1 required inputmode=numeric>
       <label for=durationHours data-en="h">小时</label>
       <input type=number id=durationMinutes min=0 max=59 step=1 required inputmode=numeric>
       <label for=durationMinutes data-en="min">分钟</label>
      </div>
     </div>
     <div>
-     <div class=fieldLabel><label for=end data-en="End time">结束时间</label><span id=nextDay class=pill hidden data-en="Next day">次日</span></div>
+     <div class=fieldLabel><label for=end data-en="End time">结束时间</label><span id=nextDay class=pill hidden></span></div>
      <input type=time id=end required>
     </div>
     <div>
@@ -291,7 +299,7 @@ button.destructive:hover{background:#952819}
     </div>
    </div>
    <p id=windowPreview class=countLabel role=status></p>
-   <p class=muted data-en="Changing the start or duration updates the end time. An earlier end means the next day. The end time is excluded. Busy runs are skipped.">修改开始时间或持续时间会自动更新结束时间。结束时间早于开始时间时按次日计算。结束时刻不触发，已有任务运行时跳过本轮。</p>
+   <p class=muted data-en="Under 24 hours repeats daily. Longer windows run once and stop at the end. No end keeps running until disabled. Busy runs are skipped.">不足 24 小时每天重复。持续 24 小时及以上时连续执行，到期自动停用。不限时计划持续到手动停用。已有任务运行时跳过本轮。</p>
   </section>
   <div class=picker></div>
   <div class=formActions>
@@ -535,6 +543,9 @@ function updateZoneClock(){
    updateWindowPreview()
   }
  }
+ if(page==='schedule'&&!followStart&&($('unlimited').checked||durationValue()>=dayMinutes)){
+  updateWindowPreview()
+ }
  const live=clock.zone===zone?t('当前时间','Current time'):t('浏览器不支持此时区，显示 UTC','Time zone unsupported by browser. Showing UTC')
  form.querySelector('.zonePreview').textContent=live+' · '+clock.time(now)+' · '+clock.offset(now)
  const warning=form.querySelector('.zoneChanged')
@@ -676,7 +687,7 @@ function updateConsent(){
  if(!enabling)$('acceptUpload').checked=false
  $('savePrefs').disabled=enabling&&!$('acceptUpload').checked
 }
-// Daily plans use wall-clock minutes. Only Start and End are persisted.
+// Keep whole days in the duration even when the clock wraps past midnight.
 const dayMinutes=24*60
 let followStart=false
 function defaultWindow(plan){
@@ -692,7 +703,8 @@ function clockMinutes(value){
 }
 function durationValue(){
  const hours=$('durationHours').valueAsNumber,minutes=$('durationMinutes').valueAsNumber
- if(!Number.isInteger(hours)||hours<0||hours>23||!Number.isInteger(minutes)||minutes<0||minutes>59)return NaN
+ if(!Number.isInteger(hours)||hours<0||!Number.isInteger(minutes)||minutes<0||minutes>59)return NaN
+ if(!Number.isSafeInteger(hours*60+minutes))return NaN
  return hours*60+minutes
 }
 function setDuration(minutes){
@@ -701,36 +713,66 @@ function setDuration(minutes){
 }
 function updateEnd(){
  const start=$('start').value,duration=durationValue()
- if(!start||!duration){$('end').value='';return}
- const end=(clockMinutes(start)+duration)%dayMinutes
+ if($('unlimited').checked||!start||!duration){$('end').value='';return}
+ const end=(clockMinutes(start)+duration%dayMinutes)%dayMinutes
  const pad=n=>String(n).padStart(2,'0')
  $('end').value=pad(Math.floor(end/60))+':'+pad(end%60)
 }
 function updateDuration(){
  const start=$('start').value,end=$('end').value
- if(start&&end)setDuration((clockMinutes(end)-clockMinutes(start)+dayMinutes)%dayMinutes)
+ if(!start||!end)return
+ const current=durationValue(),delta=clockMinutes(end)-clockMinutes(start)
+ const days=current>=dayMinutes?endDay(start,current):(delta<=0?1:0)
+ setDuration(days*dayMinutes+delta)
 }
 function setStartNow(){
  followStart=true
  $('start').value=clockFor($('scheduleZone').value).time(new Date()).slice(11,16)
  updateEnd()
 }
-function scheduleLabel(start,end,interval){
- const tomorrow=end<start?t('次日 ','next day '):''
- return t('每日 ','Daily ')+start+' – '+tomorrow+end+t(' · 每 ',' · every ')+interval+t(' 分钟',' min')
+function endDay(start,duration){
+ return Math.floor(duration/dayMinutes)+Math.floor((clockMinutes(start)+duration%dayMinutes)/dayMinutes)
+}
+function dayLabel(days){
+ if(!days)return ''
+ return days===1?t('次日','Next day'):t(days+' 天后','+'+days+' days')
+}
+function addDays(date,days){
+ const d=new Date(date+'T00:00:00Z')
+ d.setUTCDate(d.getUTCDate()+days)
+ return Number.isFinite(d.getTime())?d.toISOString().split('T')[0]:dayLabel(days)
+}
+function previewDate(start){
+ const plan=state.Plan
+ if(plan.Enabled&&plan.StartDate&&plan.Start===start)return plan.StartDate
+ const now=clockFor($('scheduleZone').value).time(new Date())
+ return addDays(now.slice(0,10),start<now.slice(11,16)?1:0)
+}
+function scheduleLabel(start,end,interval,duration,unlimited,date){
+ const suffix=t(' · 每 ',' · every ')+interval+t(' 分钟',' min')
+ if(unlimited)return date+' '+start+t(' 起 · 不限时',' · No end')+suffix
+ if(duration>=dayMinutes)return date+' '+start+' – '+addDays(date,endDay(start,duration))+' '+end+suffix
+ return t('每日 ','Daily ')+start+' – '+(end<start?t('次日 ','next day '):'')+end+suffix
 }
 function timeError(start,end,interval){
- if(!durationValue())return t('持续时间须为 1 分钟至 23 小时 59 分钟。','Duration must be between 1 minute and 23 hours 59 minutes.')
- if(!start||!end)return t('请填写开始和结束时间。','Enter the start and end times.')
+ if(!$('unlimited').checked&&!durationValue())return t('请填写有效时长，至少 1 分钟，分钟栏为 0 至 59。','Enter a positive duration with 0–59 in the minutes field.')
+ if(!start||(!$('unlimited').checked&&!end))return t('请填写开始和结束时间。','Enter the start and end times.')
  if(!Number.isInteger(interval)||interval<5||interval>240)return t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.')
  return ''
 }
 function updateWindowPreview(){
  const start=$('start').value,end=$('end').value,interval=Number($('interval').value)
+ const unlimited=$('unlimited').checked,duration=durationValue()
+ const continuous=unlimited||duration>=dayMinutes
+ $('planKind').textContent=continuous?t('连续计划','Continuous schedule'):t('每日计划','Daily schedule')
+ for(const id of ['durationHours','durationMinutes','end'])$(id).disabled=unlimited
  const error=timeError(start,end,interval)
- $('nextDay').hidden=!start||!end||end>=start
+ const days=start&&end&&duration?endDay(start,duration):0
+ $('nextDay').hidden=!unlimited&&!days
+ $('nextDay').textContent=unlimited?t('不限时','No end'):dayLabel(days)
  $('windowPreview').className=error?'danger':'countLabel'
- $('windowPreview').textContent=error||scheduleLabel(start,end,interval)
+ const preview=error||scheduleLabel(start,end,interval,duration,unlimited,continuous?previewDate(start):'')
+ if($('windowPreview').textContent!==preview)$('windowPreview').textContent=preview
  formPages.schedule.querySelector('[type=submit]').disabled=!!error
 }
 function updateForm(key){
@@ -751,6 +793,7 @@ function resetDraft(key){
   const plan=state.Plan
   choose(form,plan.Items)
   $('enable').checked=plan.Enabled
+  $('unlimited').checked=!!plan.Unlimited
   $('interval').value=plan.Interval||30
   if(defaultWindow(plan)){
    setDuration(6*60)
@@ -759,7 +802,9 @@ function resetDraft(key){
    followStart=false
    $('start').value=plan.Start
    $('end').value=plan.End
-   updateDuration()
+   if(plan.Unlimited)setDuration(6*60)
+   else if(plan.DurationMinutes)setDuration(plan.DurationMinutes)
+   else setDuration((clockMinutes(plan.End)-clockMinutes(plan.Start)+dayMinutes)%dayMinutes)
   }
  }else choose(form,presets.peak)
  dirty.delete(key)
@@ -793,6 +838,7 @@ for(const [key,form] of Object.entries(formPages)){
  }
  if(key==='schedule'){
   $('startNow').onclick=()=>{setStartNow();changed()}
+  $('unlimited').oninput=updateEnd
   $('start').oninput=()=>{followStart=false;updateEnd()}
   $('end').oninput=()=>{followStart=false;updateDuration()}
   $('durationHours').oninput=updateEnd
@@ -832,7 +878,8 @@ async function submitForm(key){
    const Start=$('start').value,End=$('end').value,Interval=Number($('interval').value)
    const error=timeError(Start,End,Interval)
    if(error)return fail(error)
-   payload={Items,Start,End,Interval,Enabled:$('enable').checked}
+   const Unlimited=$('unlimited').checked
+   payload={Items,Start,End,Interval,Enabled:$('enable').checked,Unlimited,DurationMinutes:Unlimited?0:durationValue()}
   }
  }
  if(key!=='new'&&$(key+'Zone').value!==lastSaved.zone)payload.TimeZone=$(key+'Zone').value
@@ -890,7 +937,7 @@ function render(){
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  const runs=state.Runs,p=state.Plan
- $('plan').textContent=(p.Enabled?scheduleLabel(p.Start,p.End,p.Interval):t('定时计划未开启','Schedule off'))+' · '+(state.Settings.TimeZone||defaultZone)
+ $('plan').textContent=(p.Enabled?scheduleLabel(p.Start,p.End,p.Interval,p.DurationMinutes,p.Unlimited,p.StartDate):t('定时计划未开启','Schedule off'))+' · '+(state.Settings.TimeZone||defaultZone)
  $('trend').innerHTML=trend()
  $('count').textContent=runs.length+t(' 次',' runs')
  $('manage').disabled=!runs.some(r=>r.Status!=='running')
