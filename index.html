@@ -34,8 +34,8 @@ nav{display:grid;gap:5px;padding:12px 0 18px}
 nav button,aside .link{background:none;color:#d5e4eb;border:0}
 nav button{padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
 nav button:hover,aside .link:hover,.history:hover{background:#203d4f;color:white}
-nav .new{background:#57dfc5;color:#10343b;margin-bottom:6px;font-weight:700}
-nav .new:hover{background:#80ead5;color:#102635}
+nav button[aria-current=page]{background:#18434b;color:#8debd9;box-shadow:inset 3px 0 #57dfc5}
+nav .new{color:#80ead5}
 .historyTitle{border-top:1px solid #294352;padding:18px 4px 10px;gap:6px}
 .historyTitle h2{font-size:15px}
 .historyTitle small{margin-right:auto;color:#acc3d0}
@@ -71,7 +71,35 @@ section,dialog{border-radius:14px;border:1px solid var(--rule);background:white;
 .line{padding:11px 0;border-top:1px solid #edf1f4}
 dialog{width:min(650px,96vw);margin:auto;color:inherit}
 dialog::backdrop{background:#081d2d77}
-.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.pageHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 15px}
+.returnLink{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:550;color:var(--teal);text-decoration:none;border-radius:5px;padding:4px 0}
+.returnLink:hover{text-decoration:underline}
+.returnLink .icon{width:16px;transform:rotate(180deg)}
+.formPage{max-width:1060px;margin:0 auto}
+.formPage section{padding:24px;margin-bottom:16px}
+.formPage section p{margin:8px 0 0;max-width:78ch}
+.formPage fieldset{min-width:0;margin:0;padding:0;border:0}
+.formPage fieldset:disabled{opacity:.7}
+.formPage input[type=checkbox]{margin:0;width:17px;height:17px;flex:none}
+.formPage select{min-width:156px}
+.formPage .checkLine{display:flex;align-items:center;gap:9px;font-weight:600}
+.formPage .confirmUpload{padding:14px;margin-top:16px;border-radius:8px}
+.timeFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:17px 0 8px}
+.timeFields label{color:var(--muted);font-size:13px}
+.timeFields input{display:block;width:100%;min-width:0;margin-top:6px;padding:9px 12px;font-size:15px;color:var(--ink)}
+.presets{gap:7px}
+.presets button{font-size:13px;padding:6px 12px}
+.presets button[aria-pressed=true]{color:#066658;border-color:#88cabe;background:#ecfbf7}
+.moduleGroup{margin-top:20px}
+.moduleGroup h3{margin:0 0 9px;font-size:13px;font-weight:600;color:#566d7c}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:8px}
+.checks label{padding:11px;display:flex;align-items:center;gap:9px;border:1px solid var(--rule);border-radius:9px;line-height:1.4;overflow-wrap:anywhere}
+.checks label:hover{border-color:#7fcabc}
+.checks label:has(:checked){color:#066658;border-color:#92cfc3;background:#effbf8}
+.formActions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:4px 0 12px}
+.feedback{margin-right:auto;color:var(--teal);overflow-wrap:anywhere}
+.formActions .primary{padding:9px 22px}
+.countLabel{font-size:13px;font-weight:600;color:var(--teal)}
 #notice{color:#a23a18}
 .empty{text-align:center;padding:38px 0}
 .graph{width:100%;height:auto;min-width:500px}
@@ -112,7 +140,14 @@ pre.error{color:#ffccab}
  header .cluster{gap:7px}
  h1{font-size:17px;white-space:nowrap}
  #policy{font-size:11px;text-align:right;white-space:normal}
- .checks{grid-template-columns:1fr 1fr}
+ .checks{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .checks label{padding:10px 8px;gap:6px;font-size:13px}
+ .formPage section{padding:16px}
+ .timeFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .timeFields label:last-child{grid-column:1/-1}
+ .timeFields input{padding:8px 6px}
+ .formActions .feedback:not(:empty){flex-basis:100%}
+ .presets button{padding:5px 9px}
  .cards{grid-template-columns:1fr}
  .card{padding:8px}
  section{padding:14px}
@@ -160,9 +195,10 @@ button.destructive:hover{background:#952819}
   <button id=closeNav class=link onclick="hideDrawer()" aria-label="关闭侧栏"><svg class=icon aria-hidden="true"><use href="#i-close"/></svg></button>
  </div>
  <nav>
-  <button class=new id=newButton onclick="hideDrawer();configure(false)" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New run">新建测评</span></button>
-  <button id=scheduleButton onclick="hideDrawer();configure(true)" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-en="Schedule">定时计划</span></button>
-  <button id=prefsButton onclick="hideDrawer();openPrefs()" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-en="Settings">设置</span></button>
+  <button data-page="dashboard" disabled><svg class=icon aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-en="Benchmarks">测评工作台</span></button>
+  <button class=new id=newButton data-page="new" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New run">新建测评</span></button>
+  <button id=scheduleButton data-page="schedule" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-en="Schedule">定时计划</span></button>
+  <button id=prefsButton data-page="settings" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-en="Settings">设置</span></button>
  </nav>
  <div class="row historyTitle"><h2 data-en="History">测评历史</h2><small id=count></small><button class=link id=manage onclick="hideDrawer();openCleanup()" disabled data-en="Clean up">清理数据</button></div>
  <div id=historyList></div>
@@ -171,16 +207,75 @@ button.destructive:hover{background:#952819}
 <div id=shade onclick="hideDrawer()" aria-hidden="true"></div>
 <div id=workspace class=workspace>
 <header><div class=row>
- <div class=cluster><button id=toggleNav aria-controls=sidebar aria-expanded=false aria-label="展开侧栏" onclick="toggleNavPanel()"><svg class=icon aria-hidden="true"><use href="#i-menu"/></svg></button><h1 data-en="Benchmarks">测评工作台</h1></div>
+ <div class=cluster><button id=toggleNav aria-controls=sidebar aria-expanded=false aria-label="展开侧栏" onclick="toggleNavPanel()"><svg class=icon aria-hidden="true"><use href="#i-menu"/></svg></button><h1 id=pageTitle>测评工作台</h1></div>
  <span id=policy></span>
 </div></header>
 <main>
 <div id=notice role=alert></div>
 <div id=cleanupDone role=status></div>
+<div id=dashboardPage hidden>
 <section><div class=row><h2 data-en="Latency by carrier">三网延迟趋势</h2><small id=plan></small></div><div id=trend></div></section>
 <div id=detail>
- <section id=emptyRun class=empty hidden><h2 data-en="Start your first run">开始第一次测评</h2><p data-en="Choose from 14 tests. Results are saved for each run.">可选择 14 个测评项目，结果按次归档。</p><button class=primary onclick="configure(false)" data-en="Choose tests">选择测评项目</button></section>
+ <section id=emptyRun class=empty hidden><h2 data-en="Start your first run">开始第一次测评</h2><p data-en="Choose from 14 tests. Results are saved for each run.">可选择 14 个测评项目，结果按次归档。</p><button class=primary onclick="navigate('new')" data-en="Choose tests">选择测评项目</button></section>
  <section id=runPanel hidden><div id=runOverview></div><div id=steps></div></section>
+</div>
+</div>
+<div id=formArea class=formPage hidden>
+ <div class=pageHeading>
+  <button class="link returnLink" onclick="navigate('dashboard')"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-en="Back to benchmarks">返回工作台</span></button>
+  <span id=unsaved class=muted hidden data-en="Unsaved changes">有未保存的更改</span>
+ </div>
+ <form id=newPage hidden novalidate><fieldset>
+  <div class=picker></div>
+  <div class=formActions>
+   <span role=status class=feedback></span>
+   <button type=button class=reset data-en="Reset">恢复默认</button>
+   <button type=submit class=primary data-en="Start run">开始测评</button>
+  </div>
+ </fieldset></form>
+ <form id=schedulePage hidden novalidate><fieldset>
+  <section>
+   <div class=row>
+    <h2 data-en="Daily schedule">每日计划</h2>
+    <label class=checkLine><input type=checkbox id=enable><span data-en="Enable schedule">启用定时测评</span></label>
+   </div>
+   <div class=timeFields>
+    <label><span data-en="Start time">开始时间</span><input type=time id=start required></label>
+    <label><span data-en="End time">结束时间</span><input type=time id=end required></label>
+    <label><span data-en="Interval (minutes)">间隔（分钟）</span><input type=number min=5 max=240 required id=interval></label>
+   </div>
+   <p class=muted data-en="UTC+8, within one day. Runs every 5–240 minutes until the end time. Skips if another run is active.">按北京时间执行，开始和结束须在同一天。间隔为 5 至 240 分钟，结束时刻不触发。已有任务运行时跳过本轮。</p>
+  </section>
+  <div class=picker></div>
+  <div class=formActions>
+   <span role=status class=feedback></span>
+   <button type=button class=reset data-en="Revert changes">撤销更改</button>
+   <button type=submit class=primary data-en="Save schedule">保存计划</button>
+  </div>
+ </fieldset></form>
+ <form id=settingsPage hidden novalidate><fieldset>
+  <section>
+   <div class=row>
+    <h2><label for=language data-en="Interface and report language">界面与报告语言</label></h2>
+    <select id=language><option value=zh>简体中文</option><option value=en>English</option></select>
+   </div>
+   <p data-en="China Ping, return paths and traceroute always run in Chinese to keep domestic targets.">三网 Ping、三网回程和路由追踪始终使用中文引擎，保留国内测试节点。</p>
+  </section>
+  <section>
+   <div class=row>
+    <h2 data-en="Report sharing">报告分享</h2>
+    <label class=checkLine><input id=upload type=checkbox><span data-en="Upload reports">上传测评报告</span></label>
+   </div>
+   <p data-en="GoECS will try to upload each text report to paste.spiritlhl.net. Anyone with the link may see public IPs, host details and routes.">开启后，GoECS 会尝试将每个项目的文本报告上传至 paste.spiritlhl.net。报告可能包含公网 IP、主机信息和路由。持有分享链接的人可能查看报告。</p>
+   <p data-en="Applies to future manual and scheduled runs. Existing reports will neither be uploaded nor withdrawn.">设置对之后启动的手动和定时任务生效。不会补传历史报告，也不会撤回已上传的报告。</p>
+   <label class="checkLine confirmUpload warn" id=uploadNotice hidden><input id=acceptUpload type=checkbox><span data-en="I agree to upload future manual and scheduled reports to paste.spiritlhl.net.">我确认允许向 paste.spiritlhl.net 上传今后手动和定时测评的报告。</span></label>
+  </section>
+  <div class=formActions>
+   <span role=status class=feedback></span>
+   <button type=button class=reset data-en="Revert changes">撤销更改</button>
+   <button type=submit class=primary id=savePrefs data-en="Save settings">保存设置</button>
+  </div>
+ </fieldset></form>
 </div>
 <footer class=muted data-en="Measured from this server to test nodes. Network tests contact third parties.">测量方向为当前服务器到测试节点 · 网络项目会访问第三方服务</footer>
 </main>
@@ -218,21 +313,21 @@ button.destructive:hover{background:#952819}
 <button id=deleteBtn class=destructive onclick="deleteSelected()" hidden data-en="Delete permanently">确认永久删除</button>
 </div>
 </dialog>
-<dialog id=prefs aria-labelledby="prefsTitle">
-<div class=row><h2 id=prefsTitle data-en="Settings">测评设置</h2><button onclick="$('prefs').close()" data-en="Close">关闭</button></div>
-<div class="row line" style="margin-top:20px"><label for=language data-en="Interface and report language">界面与报告语言</label><select id=language><option value=zh>简体中文</option><option value=en>English</option></select></div>
-<p data-en="China Ping, return paths and traceroute always run in Chinese to keep domestic targets.">三网 Ping、三网回程和路由追踪始终使用中文引擎，保留国内测试节点。</p>
-<div class=line><label><input id=upload type=checkbox> <span data-en="Upload reports">上传测评报告</span></label>
-<p data-en="GoECS will try to upload each text report to paste.spiritlhl.net. Anyone with the link may see public IPs, host details and routes.">开启后，GoECS 会尝试将每个项目的文本报告上传至 paste.spiritlhl.net。报告可能包含公网 IP、主机信息和路由。持有分享链接的人可能查看报告。</p>
-<p data-en="Applies to future manual and scheduled runs. Existing reports will neither be uploaded nor withdrawn.">设置对之后启动的手动和定时任务生效。不会补传历史报告，也不会撤回已上传的报告。</p></div>
-<div class=row><span role=alert id=prefsError style="color:#a23a18"></span><button class=primary id=savePrefs onclick="savePrefs()" data-en="Save settings">保存设置</button></div>
-</dialog>
-<dialog id=editor><div class=row><h2 id=title></h2><button onclick="$('editor').close()" data-en="Close">关闭</button></div>
-<p data-en="Tests run in sequence. Hardware and bandwidth tests may affect running services.">按顺序执行，带宽和硬件测试可能影响正在运行的服务。</p>
-<div class=row style="margin-top:16px"><button onclick="choose(['ping','tcp','backtrace'])" data-en="Peak hours">晚高峰</button><button onclick="choose(['basic','cpu','memory','disk'])" data-en="Hardware">硬件</button><button onclick="choose(Object.keys(names))" data-en="All">全部</button><button onclick="choose([])" data-en="Clear">清空</button></div>
-<div id=checks class=checks></div>
-<div id=schedule><label><input type=checkbox id=enable> <span data-en="Daily schedule">启用每日计划</span></label><div class=row style="margin:14px 0"><label data-en="Start ">开始 <input type=time id=start></label><label data-en="End ">结束 <input type=time id=end></label><label><span data-en="Every">每</span> <input type=number min=5 max=240 id=interval> <span data-en="minutes">分钟</span></label></div><p data-en="UTC+8, within one day. Skips if another run is active.">北京时间，同日结束。遇到正在运行的任务自动跳过。</p></div>
-<div class=row><span id=error style="color:#a23a18"></span><button id=submit class=primary onclick="submitPlan()"></button></div></dialog>
+<template id=modulePicker>
+ <section>
+  <div class=row><h2 data-en="Tests">测评项目</h2><span class=countLabel></span></div>
+  <p class=muted data-en="Tests run in sequence. Hardware and bandwidth tests may affect running services.">按顺序执行，带宽和硬件测试可能影响正在运行的服务。</p>
+  <div class="cluster presets" style="margin-top:16px">
+   <button type=button data-preset=peak data-en="Peak hours">晚高峰</button>
+   <button type=button data-preset=hardware data-en="Hardware">硬件</button>
+   <button type=button data-preset=all data-en="All">全部</button>
+   <button type=button data-preset=none data-en="Clear">清空</button>
+  </div>
+  <div class=moduleGroup><h3 data-en="System and hardware">系统与硬件</h3><div class=checks></div></div>
+  <div class=moduleGroup><h3 data-en="Network and routing">网络与线路</h3><div class=checks></div></div>
+  <div class=moduleGroup><h3 data-en="IP and services">IP 与服务</h3><div class=checks></div></div>
+ </section>
+</template>
 <script>
 const $=id=>document.getElementById(id),namesZH={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
 const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'China Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
@@ -251,24 +346,46 @@ function localize(){
 function policy(s){
  return (s.Language==='en'?'English':'简体中文')+' · '+(s.Upload?t('已允许上传报告','Report uploads enabled'):t('不上传报告','Report uploads off'))
 }
-function openPrefs(){
- $('language').value=state.Settings.Language
- $('upload').checked=state.Settings.Upload
- $('prefsError').textContent=''
- $('prefs').showModal()
+// The URL identifies the right-hand page. The dashboard stays mounted so
+// switching to a form does not discard expanded reports.
+const navButtons=[...document.querySelectorAll('nav [data-page]')]
+const formPages={new:$('newPage'),schedule:$('schedulePage'),settings:$('settingsPage')}
+function currentRoute(){
+ const target=location.hash.slice(1)
+ return Object.hasOwn(formPages,target)?target:'dashboard'
 }
-async function savePrefs(){
- const next={Language:$('language').value,Upload:$('upload').checked}
- if(next.Upload&&!state.Settings.Upload&&!confirm(t('允许向 paste.spiritlhl.net 上传今后手动和定时测评的报告？','Allow future manual and scheduled reports to be uploaded to paste.spiritlhl.net?')))return
- $('savePrefs').disabled=true
- try{await api('settings',next);$('prefs').close();await refresh()}
- catch(e){$('prefsError').textContent=e.message}
- finally{$('savePrefs').disabled=false}
+let page=currentRoute(),dashboardY=0
+function navigate(next,{push=true,detail=false}={}){
+ hideDrawer()
+ if(page!==next&&formPages[page])feedback(formPages[page])
+ if(page==='dashboard'&&next!=='dashboard')dashboardY=window.scrollY
+ if(push&&next!==page)history.pushState(null,'','#'+next)
+ page=next
+ if(!state.Settings)return
+ render()
+ if(detail)$('detail').scrollIntoView({block:'start'})
+ else window.scrollTo(0,page==='dashboard'?dashboardY:0)
 }
+function syncPage(){
+ for(const button of navButtons){
+  button.disabled=false
+  if(button.dataset.page===page){
+   button.setAttribute('aria-current','page')
+   $('pageTitle').textContent=button.querySelector('span').textContent
+   document.title='GoECS Web · '+$('pageTitle').textContent
+  }else button.removeAttribute('aria-current')
+ }
+ $('dashboardPage').hidden=page!=='dashboard'
+ $('formArea').hidden=page==='dashboard'
+ for(const [key,form] of Object.entries(formPages))form.hidden=key!==page
+}
+for(const button of navButtons)button.onclick=()=>navigate(button.dataset.page)
+history.scrollRestoration='manual'
+window.addEventListener('popstate',()=>navigate(currentRoute(),{push:false}))
 const labels={ok:'完成',running:'进行中',partial:'部分完成',skipped:'跳过',waiting:'等待',error:'失败',timeout:'超时',unavailable:'不可用',interrupted:'已中断',canceled:'已取消'}
 const carrier=o=>t(o,({'电信':'Telecom','联通':'Unicom','移动':'Mobile'})[o])
 const ops=['电信','联通','移动'],colors=['#008877','#426bd8','#b76a15']
-let state={Runs:[]},selectedRunID='',editing=false,prev='',request=0
+let state={Runs:[]},selectedRunID='',prev='',request=0
 const narrow=matchMedia('(max-width:800px)')
 let collapsed=false
 try{collapsed=localStorage.getItem('goecs.sidebar')==='collapsed'}catch{}
@@ -408,25 +525,128 @@ async function deleteSelected(){
  }catch(e){$('cleanupError').textContent=cleanupError(e,true)}
  finally{cleanupBusy(false)}
 }
-function choose(keys){$('checks').innerHTML=Object.entries(names).map(([k,v])=>'<label><input type=checkbox value="'+k+'" '+(keys.includes(k)?'checked':'')+'> '+v+'</label>').join('')}
-function configure(plan){
- editing=plan
- const p=state.Plan
- if(!p)return
- choose(plan?p.Items:['ping','tcp','backtrace'])
- $('title').textContent=plan?t('定时计划','Schedule'):t('新建测评','New run')
- $('submit').textContent=plan?t('保存计划','Save schedule'):t('开始测评','Start run')
- $('schedule').hidden=!plan
- $('enable').checked=p.Enabled
- $('start').value=p.Start;$('end').value=p.End;$('interval').value=p.Interval
- $('error').textContent=''
- $('editor').showModal()
+const groups=[
+ ['basic','cpu','memory','disk'],
+ ['ping','tcp','backtrace','nt3','speed'],
+ ['security','ut','email','web','tgdc']
+]
+const presets={peak:['ping','tcp','backtrace'],hardware:groups[0],all:groups.flat(),none:[]}
+const itemsOf=form=>[...form.querySelectorAll('.checks input:checked')].map(box=>box.value)
+const dirty=new Set()
+function feedback(form,message='',error=false){
+ const output=form.querySelector('.feedback')
+ output.classList.toggle('danger',error)
+ output.textContent=message
 }
-async function submitPlan(){
- const Items=[...document.querySelectorAll('#checks :checked')].map(e=>e.value)
- const p={Items,Start:$('start').value,End:$('end').value,Interval:Number($('interval').value),Enabled:editing&&$('enable').checked}
- $('submit').disabled=true
- try{await api(editing?'plan':'run',p);if(!editing)selectedRunID='';$('editor').close();await refresh()}catch(e){$('error').textContent=e.message}finally{$('submit').disabled=false}
+function choose(form,keys){
+ for(const box of form.querySelectorAll('.checks input'))box.checked=keys.includes(box.value)
+}
+function updatePicker(form){
+ const items=itemsOf(form)
+ form.querySelector('.countLabel').textContent=t('已选 '+items.length+' / '+presets.all.length,items.length+' of '+presets.all.length+' selected')
+ for(const button of form.querySelectorAll('[data-preset]')){
+  const keys=presets[button.dataset.preset]
+  button.setAttribute('aria-pressed',String(items.length===keys.length&&keys.every(k=>items.includes(k))))
+ }
+}
+function updateConsent(){
+ const enabling=$('upload').checked&&!state.Settings.Upload
+ $('uploadNotice').hidden=!enabling
+ if(!enabling)$('acceptUpload').checked=false
+ $('savePrefs').disabled=enabling&&!$('acceptUpload').checked
+}
+function updateForm(key){
+ const form=formPages[key]
+ if(key==='settings')updateConsent()
+ else updatePicker(form)
+ $('unsaved').hidden=page==='dashboard'||page==='new'||!dirty.has(page)
+}
+function resetDraft(key){
+ const form=formPages[key]
+ if(key==='settings'){
+  $('language').value=state.Settings.Language
+  $('upload').checked=state.Settings.Upload
+  $('acceptUpload').checked=false
+ }else if(key==='schedule'){
+  const plan=state.Plan
+  choose(form,plan.Items)
+  $('enable').checked=plan.Enabled
+  $('start').value=plan.Start
+  $('end').value=plan.End
+  $('interval').value=plan.Interval
+ }else choose(form,presets.peak)
+ dirty.delete(key)
+ feedback(form)
+ updateForm(key)
+}
+for(const [key,form] of Object.entries(formPages)){
+ function changed(){
+  dirty.add(key)
+  feedback(form)
+  updateForm(key)
+ }
+ if(key!=='settings'){
+  form.querySelector('.picker').append($('modulePicker').content.cloneNode(true))
+  form.querySelectorAll('.checks').forEach((container,i)=>{
+   container.innerHTML=groups[i].map(k=>'<label><input type=checkbox value="'+k+'"><span data-en="'+namesEN[k]+'">'+namesZH[k]+'</span></label>').join('')
+  })
+  for(const button of form.querySelectorAll('[data-preset]')){
+   button.onclick=()=>{choose(form,presets[button.dataset.preset]);changed()}
+  }
+ }
+ form.oninput=changed
+ form.querySelector('.reset').onclick=()=>resetDraft(key)
+ form.onsubmit=e=>{e.preventDefault();submitForm(key)}
+}
+// Polls can change the saved settings or plan without replacing a draft.
+const lastSaved={}
+function syncForms(){
+ const values={new:presets.peak,schedule:state.Plan,settings:state.Settings}
+ for(const key of Object.keys(formPages)){
+  if(lastSaved.language!==state.Settings.Language)feedback(formPages[key])
+  const value=JSON.stringify(values[key])
+  if(lastSaved[key]!==value&&!dirty.has(key))resetDraft(key)
+  lastSaved[key]=value
+  updateForm(key)
+ }
+ lastSaved.language=state.Settings.Language
+}
+async function submitForm(key){
+ const form=formPages[key],fields=form.querySelector('fieldset')
+ if(fields.disabled)return
+ const fail=message=>feedback(form,message,true)
+ let payload
+ if(key==='settings'){
+  if($('upload').checked&&!state.Settings.Upload&&!$('acceptUpload').checked)return
+  payload={Language:$('language').value,Upload:$('upload').checked}
+ }else{
+  const Items=itemsOf(form)
+  if(!Items.length)return fail(t('请至少选择一个测评项目。','Select at least one test.'))
+  payload={Items}
+  if(key==='schedule'){
+   const Start=$('start').value,End=$('end').value,Interval=Number($('interval').value)
+   if(!Start||!End||Start>=End)return fail(t('结束时间须晚于开始时间。','End time must be after start time.'))
+   if(!Number.isInteger(Interval)||Interval<5||Interval>240)return fail(t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.'))
+   payload={Items,Start,End,Interval,Enabled:$('enable').checked}
+  }
+ }
+ const endpoint={new:'run',schedule:'plan',settings:'settings'}[key]
+ fields.disabled=true
+ feedback(form,key==='new'?t('正在启动…','Starting…'):t('正在保存…','Saving…'))
+ try{
+  await api(endpoint,payload)
+  dirty.delete(key)
+  if(key==='new')selectedRunID=''
+  await refresh()
+  if(key==='new'){
+   resetDraft('new')
+   if(page==='new')navigate('dashboard',{detail:true})
+  }else{
+   updateForm(key)
+   if(page===key)feedback(form,key==='settings'?t('设置已保存。','Settings saved.'):t('定时计划已保存。','Schedule saved.'))
+  }
+ }catch(e){fail(e.message)}
+ finally{fields.disabled=false}
 }
 function trend(){
  const runs=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
@@ -452,15 +672,14 @@ $('historyList').addEventListener('click',event=>{
  const button=event.target.closest('button[data-id]')
  if(!button)return
  selectedRunID=button.dataset.id
- hideDrawer()
- render()
- $('detail').scrollIntoView({block:'start'})
+ navigate('dashboard',{detail:true})
 })
 let historyHTML=''
 function render(){
  localize()
  updateNavLabels()
- for(const action of ['newButton','scheduleButton','prefsButton'])$(action).disabled=false
+ syncPage()
+ syncForms()
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  const runs=state.Runs,p=state.Plan
@@ -471,7 +690,7 @@ function render(){
  const r=runs.find(run=>run.ID===selectedRunID)||runs[0]
  selectedRunID=r?.ID||''
  const history=runs.map(run=>{
-  const active=run.ID===selectedRunID
+  const active=page==='dashboard'&&run.ID===selectedRunID
   const source=t(escapeHTML(run.Source),run.Source==='手动'?'Manual':'Scheduled')
   return '<button class="history '+(active?'selected':'')+'" aria-current="'+active+'" data-id="'+run.ID+'"><div class=row>'+stamp(run)+badge(run.Status)+'</div><small>'+source+' · '+run.Steps.length+t(' 个项目',' tests')+(run.FilesCleared?t(' · 仅摘要',' · Summary only'):'')+'</small></button>'
  }).join('')||'<p>'+t('暂无记录','No runs yet')+'</p>'
