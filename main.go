@@ -115,16 +115,30 @@ func (p Plan) valid() bool {
 		}
 		seen[k] = true
 	}
-	return len(seen) > 0 && (!p.Enabled || (clock.MatchString(p.Start) && clock.MatchString(p.End) && p.Start < p.End && p.Interval >= 5 && p.Interval <= 240))
+	return len(seen) > 0 && (!p.Enabled || p.validWindow())
 }
+
+func (p Plan) validWindow() bool {
+	return clock.MatchString(p.Start) && clock.MatchString(p.End) && p.Start != p.End && p.Interval >= 5 && p.Interval <= 240
+}
+
+func clockMinute(value string) int {
+	t, _ := time.Parse("15:04", value) // validWindow checks the HH:mm format.
+	return t.Hour()*60 + t.Minute()
+}
+
 func (p Plan) due(t time.Time, zone *time.Location) bool {
-	if !p.Enabled {
+	if !p.Enabled || !p.validWindow() {
 		return false
 	}
 	local := t.In(zone)
-	s := local.Format("15:04")
-	start, _ := time.Parse("15:04", p.Start)
-	return s >= p.Start && s < p.End && (local.Hour()*60+local.Minute()-start.Hour()*60-start.Minute())%p.Interval == 0
+	// Measure wall-clock minutes since the most recent start, including
+	// yesterday's start for the post-midnight part of an overnight window.
+	const day = 24 * 60
+	start := clockMinute(p.Start)
+	duration := (clockMinute(p.End) - start + day) % day
+	elapsed := (local.Hour()*60 + local.Minute() - start + day) % day
+	return elapsed < duration && elapsed%p.Interval == 0
 }
 func prepareState(next State) error {
 	b, err := json.Marshal(next)

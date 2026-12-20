@@ -33,6 +33,62 @@ func TestPlan(t *testing.T) {
 	}
 }
 
+func TestOvernightPlan(t *testing.T) {
+	zone, err := loadZone(defaultTimeZone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		start, end string
+		interval   int
+		want       []string
+	}{
+		{"23:50", "01:10", 20, []string{"23:50", "00:10", "00:30", "00:50"}},
+		{"23:30", "01:00", 30, []string{"23:30", "00:00", "00:30"}},
+		{"23:00", "00:00", 30, []string{"23:00", "23:30"}},
+		{"22:55", "00:01", 90, []string{"22:55"}},
+		{"18:00", "02:00", 30, []string{"18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00", "22:30", "23:00", "23:30", "00:00", "00:30", "01:00", "01:30"}},
+	} {
+		p := Plan{[]string{"ping"}, tc.start, tc.end, tc.interval, true}
+		if !p.valid() {
+			t.Fatal(p)
+		}
+		// Cover the full day across both midnight and a year boundary.
+		noon := time.Date(2026, 12, 31, 12, 0, 0, 0, zone).UTC()
+		var got []string
+		for i := 0; i < 1440; i++ {
+			at := noon.Add(time.Duration(i) * time.Minute)
+			if p.due(at, zone) {
+				got = append(got, at.In(zone).Format("15:04"))
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%+v got %v, want %v", p, got, tc.want)
+		}
+	}
+}
+
+func TestOvernightPlanAPI(t *testing.T) {
+	cleanupFixture(t)
+	post := func(end string, code int) {
+		body := `{"Items":["ping"],"Start":"23:50","End":"` + end + `","Interval":20,"Enabled":true,"TimeZone":"Asia/Shanghai"}`
+		r := httptest.NewRequest("POST", "/plan", strings.NewReader(body))
+		r.Header.Set("X-Goecs", "1")
+		w := httptest.NewRecorder()
+		handler(w, r)
+		if w.Code != code {
+			t.Fatalf("end %s: %d %s", end, w.Code, w.Body)
+		}
+	}
+	post("01:10", 200)
+	post("23:50", 400)
+	post("24:00", 400)
+	if state.Plan.End != "01:10" {
+		t.Fatal(state.Plan)
+	}
+	assertHistorySaved(t)
+}
+
 func TestZoneScheduling(t *testing.T) {
 	for _, c := range []struct {
 		zone, utc, start, end string
@@ -48,6 +104,8 @@ func TestZoneScheduling(t *testing.T) {
 		{"America/New_York", "2026-03-08T07:00Z", "02:00", "03:00", false},
 		{"America/New_York", "2026-11-01T05:30Z", "01:30", "02:00", true},
 		{"America/New_York", "2026-11-01T06:30Z", "01:30", "02:00", true},
+		{"America/New_York", "2026-11-01T06:30Z", "23:30", "02:00", true},
+		{"America/New_York", "2026-03-08T07:00Z", "23:30", "03:00", false},
 	} {
 		zone, err := loadZone(c.zone)
 		if err != nil {

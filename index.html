@@ -256,10 +256,11 @@ button.destructive:hover{background:#952819}
    <p class="muted zoneChanged" hidden></p>
    <div class=timeFields>
     <label><span data-en="Start time">开始时间</span><input type=time id=start required></label>
-    <label><span data-en="End time">结束时间</span><input type=time id=end required></label>
+    <label><span data-en="End time">结束时间</span> <span id=nextDay class=pill aria-hidden=true hidden data-en="Next day">次日</span><input type=time id=end required></label>
     <label><span data-en="Interval (minutes)">间隔（分钟）</span><input type=number min=5 max=240 required id=interval></label>
    </div>
-   <p class=muted data-en="Start and end on the same day. Runs every 5–240 minutes until the end time. Skips if another run is active.">开始和结束须在同一天。间隔为 5 至 240 分钟，结束时刻不触发。已有任务运行时跳过本轮。</p>
+   <p id=windowPreview class=countLabel role=status></p>
+   <p class=muted data-en="An earlier end time means the next day. Intervals of 5–240 minutes continue across midnight. The end time is excluded. Skips if another run is active.">结束时间早于开始时间时自动跨到次日。间隔为 5 至 240 分钟，零点不重置。结束时刻不触发，已有任务运行时跳过本轮。</p>
   </section>
   <div class=picker></div>
   <div class=formActions>
@@ -636,10 +637,28 @@ function updateConsent(){
  if(!enabling)$('acceptUpload').checked=false
  $('savePrefs').disabled=enabling&&!$('acceptUpload').checked
 }
+function scheduleLabel(start,end,interval){
+ const tomorrow=end<start?t('次日 ','next day '):''
+ return t('每日 ','Daily ')+start+' – '+tomorrow+end+t(' · 每 ',' · every ')+interval+t(' 分钟',' min')
+}
+function timeError(start,end,interval){
+ if(!start||!end)return t('请填写开始和结束时间。','Enter the start and end times.')
+ if(start===end)return t('开始和结束时间不能相同。','Start and end times must differ.')
+ if(!Number.isInteger(interval)||interval<5||interval>240)return t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.')
+ return ''
+}
 function updateForm(key){
  const form=formPages[key]
  if(key==='settings')updateConsent()
  else updatePicker(form)
+ if(key==='schedule'){
+  const start=$('start').value,end=$('end').value,interval=Number($('interval').value)
+  const error=timeError(start,end,interval)
+  $('nextDay').hidden=!start||!end||end>=start
+  $('windowPreview').className=error?'danger':'countLabel'
+  $('windowPreview').textContent=error||scheduleLabel(start,end,interval)
+  form.querySelector('[type=submit]').disabled=!!error
+ }
  $('unsaved').hidden=page==='dashboard'||page==='new'||!dirty.has(page)
 }
 function resetDraft(key){
@@ -718,8 +737,8 @@ async function submitForm(key){
   payload={Items}
   if(key==='schedule'){
    const Start=$('start').value,End=$('end').value,Interval=Number($('interval').value)
-   if(!Start||!End||Start>=End)return fail(t('结束时间须晚于开始时间。','End time must be after start time.'))
-   if(!Number.isInteger(Interval)||Interval<5||Interval>240)return fail(t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.'))
+   const error=timeError(Start,End,Interval)
+   if(error)return fail(error)
    payload={Items,Start,End,Interval,Enabled:$('enable').checked}
   }
  }
@@ -777,7 +796,7 @@ function render(){
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  const runs=state.Runs,p=state.Plan
- $('plan').textContent=(p.Enabled?t('每日 ','Daily ')+p.Start+' – '+p.End+t(' · 每 ',' · every ')+p.Interval+t(' 分钟',' min'):t('定时计划未开启','Schedule off'))+' · '+(state.Settings.TimeZone||defaultZone)
+ $('plan').textContent=(p.Enabled?scheduleLabel(p.Start,p.End,p.Interval):t('定时计划未开启','Schedule off'))+' · '+(state.Settings.TimeZone||defaultZone)
  $('trend').innerHTML=trend()
  $('count').textContent=runs.length+t(' 次',' runs')
  $('manage').disabled=!runs.some(r=>r.Status!=='running')
