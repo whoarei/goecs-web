@@ -16,7 +16,7 @@ func cleanupFixture(t *testing.T) {
 	before := state
 	t.Cleanup(func() { state = before })
 	state = State{
-		Settings: Settings{Language: "en"},
+		Settings: Settings{Language: "en", TimeZone: defaultTimeZone},
 		Plan:     Plan{Items: []string{"ping"}, Enabled: true, Start: "18:00", End: "23:59", Interval: 30},
 		Runs: []*Run{
 			{ID: "30", Status: "running"},

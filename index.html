@@ -82,6 +82,13 @@ dialog::backdrop{background:#081d2d77}
 .formPage fieldset:disabled{opacity:.7}
 .formPage input[type=checkbox]{margin:0;width:17px;height:17px;flex:none}
 .formPage select{min-width:156px}
+.zoneField{margin-top:16px}
+.zoneField .cluster{gap:8px;flex:1;justify-content:flex-end;min-width:0}
+.zoneField select{width:min(100%,320px);min-width:0}
+.zoneField .link{font-size:13px}
+.zonePreview{color:var(--teal);font-variant-numeric:tabular-nums}
+.zoneChanged{color:#99470f}
+#zoneName{display:block;overflow-wrap:anywhere}
 .formPage .checkLine{display:flex;align-items:center;gap:9px;font-weight:600}
 .formPage .confirmUpload{padding:14px;margin-top:16px;border-radius:8px}
 .timeFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:17px 0 8px}
@@ -143,6 +150,8 @@ pre.error{color:#ffccab}
  .checks{grid-template-columns:repeat(2,minmax(0,1fr))}
  .checks label{padding:10px 8px;gap:6px;font-size:13px}
  .formPage section{padding:16px}
+ .zoneField .cluster{flex-basis:100%;justify-content:flex-start}
+ .zoneField select{width:100%}
  .timeFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .timeFields label:last-child{grid-column:1/-1}
  .timeFields input{padding:8px 6px}
@@ -202,7 +211,7 @@ button.destructive:hover{background:#952819}
  </nav>
  <div class="row historyTitle"><h2 data-en="History">测评历史</h2><small id=count></small><button class=link id=manage onclick="hideDrawer();openCleanup()" disabled data-en="Clean up">清理数据</button></div>
  <div id=historyList></div>
- <div class=version data-en="GoECS v0.2.44　/　UTC+8">GoECS v0.2.44　/　北京时间</div>
+ <div class=version>GoECS v0.2.44<span id=zoneName></span></div>
 </aside>
 <div id=shade onclick="hideDrawer()" aria-hidden="true"></div>
 <div id=workspace class=workspace>
@@ -239,12 +248,18 @@ button.destructive:hover{background:#952819}
     <h2 data-en="Daily schedule">每日计划</h2>
     <label class=checkLine><input type=checkbox id=enable><span data-en="Enable schedule">启用定时测评</span></label>
    </div>
+   <div class="row zoneField">
+    <label for=scheduleZone data-en="Time zone">时区</label>
+    <div class=cluster><select id=scheduleZone></select><button type=button class="link useDeviceZone" data-en="Use device time zone">使用设备时区</button></div>
+   </div>
+   <p class="muted zonePreview"></p>
+   <p class="muted zoneChanged" hidden></p>
    <div class=timeFields>
     <label><span data-en="Start time">开始时间</span><input type=time id=start required></label>
     <label><span data-en="End time">结束时间</span><input type=time id=end required></label>
     <label><span data-en="Interval (minutes)">间隔（分钟）</span><input type=number min=5 max=240 required id=interval></label>
    </div>
-   <p class=muted data-en="UTC+8, within one day. Runs every 5–240 minutes until the end time. Skips if another run is active.">按北京时间执行，开始和结束须在同一天。间隔为 5 至 240 分钟，结束时刻不触发。已有任务运行时跳过本轮。</p>
+   <p class=muted data-en="Start and end on the same day. Runs every 5–240 minutes until the end time. Skips if another run is active.">开始和结束须在同一天。间隔为 5 至 240 分钟，结束时刻不触发。已有任务运行时跳过本轮。</p>
   </section>
   <div class=picker></div>
   <div class=formActions>
@@ -260,6 +275,15 @@ button.destructive:hover{background:#952819}
     <select id=language><option value=zh>简体中文</option><option value=en>English</option></select>
    </div>
    <p data-en="China Ping, return paths and traceroute always run in Chinese to keep domestic targets.">三网 Ping、三网回程和路由追踪始终使用中文引擎，保留国内测试节点。</p>
+  </section>
+  <section>
+   <div class="row zoneField" style="margin-top:0">
+    <h2><label for=settingsZone data-en="Time zone">时区</label></h2>
+    <div class=cluster><select id=settingsZone></select><button type=button class="link useDeviceZone" data-en="Use device time zone">使用设备时区</button></div>
+   </div>
+   <p class="muted zonePreview"></p>
+   <p class="muted zoneChanged" hidden></p>
+   <p data-en="Applies to schedules, history and charts for everyone. The scheduled hours stay the same in the new time zone.">定时计划、测评历史和图表共用此时区。修改后，计划仍按原来填写的钟点执行。</p>
   </section>
   <section>
    <div class=row>
@@ -287,7 +311,7 @@ button.destructive:hover{background:#952819}
 <label class=mode><input type=radio name=scope id=onlyFiles onchange="updateSelection()"><span><b data-en="Reports and logs only">只删除报告和日志</b><small data-en="Keep run summaries and latency trends.">保留测评摘要和延迟趋势。</small></span></label>
 <label class=mode><input type=radio name=scope id=wholeRuns onchange="updateSelection()"><span><b data-en="Entire runs">删除整条测评记录</b><small data-en="Remove reports, logs, summaries and trend points.">同时移除报告、日志、摘要和趋势数据点。</small></span></label>
 <div id=bulkPicker>
-<h3 data-en="Choose runs by start time (UTC+8)">按开始时间选择记录（北京时间）</h3>
+<h3 id=cleanupZoneTitle></h3>
 <div class=ranges>
 <button onclick="selectAge(7)" data-en="Older than 7 days">7 天前</button>
 <button onclick="selectAge(30)" data-en="Older than 30 days">30 天前</button>
@@ -422,7 +446,62 @@ function syncLayout(){setSidebar(!narrow.matches&&!collapsed)}
 narrow.addEventListener('change',syncLayout)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDrawer()})
 syncLayout()
-const stamp=r=>new Date(r.Start).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(5,16)
+const defaultZone='Asia/Shanghai'
+const deviceZone=Intl.DateTimeFormat().resolvedOptions().timeZone
+const commonZones=[defaultZone,'UTC','Asia/Hong_Kong','Asia/Tokyo','Asia/Singapore','Asia/Seoul','Asia/Kolkata','Europe/London','Europe/Berlin','America/New_York','America/Los_Angeles','Australia/Sydney']
+const zoneOptions=new Set([...commonZones,...(Intl.supportedValuesOf?.('timeZone')||[])])
+if(deviceZone)zoneOptions.add(deviceZone)
+const clocks=new Map()
+function clockFor(zone){
+ if(!clocks.has(zone)){
+  const options={timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}
+  let clock
+  try{clock=new Intl.DateTimeFormat('sv-SE',options)}
+  catch{return clockFor('UTC')}
+  const offset=new Intl.DateTimeFormat('en',{timeZone:zone,timeZoneName:'longOffset'})
+  clocks.set(zone,{
+   zone,
+   time:date=>clock.format(date),
+   offset:date=>offset.formatToParts(date).find(part=>part.type==='timeZoneName').value.replace('GMT','UTC')
+  })
+ }
+ return clocks.get(zone)
+}
+let displayClock=clockFor(defaultZone),cleanupClock
+const stamp=r=>displayClock.time(new Date(r.Start)).slice(5,16)
+function zoneLabel(zone){
+ return zone===defaultZone?t('北京时间 · Asia/Shanghai','Beijing · Asia/Shanghai'):zone
+}
+function syncZones(){
+ const zone=state.Settings.TimeZone||defaultZone
+ displayClock=clockFor(zone)
+ zoneOptions.add(zone)
+ for(const key of ['schedule','settings']){
+  const select=$(key+'Zone')
+  const value=select.value
+  if(select.options.length!==zoneOptions.size||lastSaved.language!==state.Settings.Language){
+   select.replaceChildren(...Array.from(zoneOptions,name=>new Option(zoneLabel(name),name)))
+  }
+  // Preserve a zone explicitly edited in a draft, but sync the common
+  // preference when the draft only changed unrelated fields.
+  select.value=dirty.has(key)&&value&&value!==lastSaved.zone?value:zone
+ }
+ lastSaved.zone=zone
+ updateZoneClock()
+}
+function updateZoneClock(){
+ const now=new Date()
+ $('zoneName').textContent=displayClock.zone+' · '+displayClock.offset(now)
+ if(!state.Settings||!['settings','schedule'].includes(page))return
+ const form=formPages[page],zone=$(page+'Zone').value
+ const clock=clockFor(zone)
+ const live=clock.zone===zone?t('当前时间','Current time'):t('浏览器不支持此时区，显示 UTC','Time zone unsupported by browser. Showing UTC')
+ form.querySelector('.zonePreview').textContent=live+' · '+clock.time(now)+' · '+clock.offset(now)
+ const warning=form.querySelector('.zoneChanged')
+ warning.hidden=zone===lastSaved.zone
+ warning.textContent=t('保存后将从 '+lastSaved.zone+' 切换至 '+zone+'，计划钟点不变，历史和图表也会按新时区显示。','Saving switches from '+lastSaved.zone+' to '+zone+' for schedules, history and charts. Scheduled hours stay unchanged.')
+}
+setInterval(updateZoneClock,1000)
 const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+(t(labels[s],s)||escapeHTML(s))+'</span>'
 async function api(url,body,signal){
@@ -430,7 +509,7 @@ async function api(url,body,signal){
  if(!res.ok)throw Error(await res.text())
  return res.text()
 }
-const runTime=r=>new Date(r.Start).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'})
+const runTime=r=>cleanupClock.time(new Date(r.Start))+' '+cleanupClock.offset(new Date(r.Start))
 function fileSize(bytes){
  let unit=0
  while(bytes>=1024&&unit<4){bytes/=1024;unit++}
@@ -443,7 +522,9 @@ function openCleanup(singleID){
  candidates=state.Runs.filter(r=>r.Status!=='running'&&(!singleID||r.ID===singleID))
  if(!candidates.length)return
  $('bulkPicker').hidden=!!singleID
- $('singleTime').textContent=singleID?t('测评时间　','Run started at ')+runTime(candidates[0])+' (UTC+8)':''
+ cleanupClock=displayClock
+ $('cleanupZoneTitle').textContent=t('按开始时间选择记录','Choose runs by start time')+' · '+cleanupClock.zone
+ $('singleTime').textContent=singleID?t('测评时间　','Run started at ')+runTime(candidates[0]):''
  $('onlyFiles').disabled=candidates.every(r=>r.FilesCleared)
  $('onlyFiles').checked=!singleID&&!$('onlyFiles').disabled
  $('wholeRuns').checked=!$('onlyFiles').checked
@@ -502,7 +583,7 @@ async function previewCleanup(){
   const p=JSON.parse(await api('cleanup',payload))
   pendingCleanup=payload
   $('selectedSize').textContent=t(p.Count+' 条记录 · '+p.Files+' 个文件 · 约 ',p.Count+' runs · '+p.Files+' files · about ')+fileSize(p.Bytes)
-  $('selectedTime').textContent=runTime(runs.at(-1))+(runs.length>1?' — '+runTime(runs[0]):'')+' (UTC+8)'
+  $('selectedTime').textContent=runTime(runs.at(-1))+(runs.length>1?' — '+runTime(runs[0]):'')
   $('scopeText').textContent=payload.Mode==='files'?t('将删除报告和日志，保留摘要与趋势。','Delete reports and logs. Keep summaries and trends.'):t('将删除整条记录，包括报告、日志、摘要和趋势数据点。','Delete entire runs, including reports, logs, summaries and trend points.')
   $('cleanupOptions').hidden=$('previewBtn').hidden=true
   $('cleanupReview').hidden=$('deleteBtn').hidden=$('goBack').hidden=false
@@ -563,6 +644,7 @@ function updateForm(key){
 }
 function resetDraft(key){
  const form=formPages[key]
+ if(key!=='new')$(key+'Zone').value=state.Settings.TimeZone||defaultZone
  if(key==='settings'){
   $('language').value=state.Settings.Language
   $('upload').checked=state.Settings.Upload
@@ -578,12 +660,22 @@ function resetDraft(key){
  dirty.delete(key)
  feedback(form)
  updateForm(key)
+ updateZoneClock()
 }
 for(const [key,form] of Object.entries(formPages)){
  function changed(){
   dirty.add(key)
   feedback(form)
   updateForm(key)
+  updateZoneClock()
+ }
+ if(key!=='new'){
+  const deviceButton=form.querySelector('.useDeviceZone')
+  deviceButton.disabled=!deviceZone
+  deviceButton.onclick=()=>{
+   $(key+'Zone').value=deviceZone
+   changed()
+  }
  }
  if(key!=='settings'){
   form.querySelector('.picker').append($('modulePicker').content.cloneNode(true))
@@ -601,6 +693,7 @@ for(const [key,form] of Object.entries(formPages)){
 // Polls can change the saved settings or plan without replacing a draft.
 const lastSaved={}
 function syncForms(){
+ syncZones()
  const values={new:presets.peak,schedule:state.Plan,settings:state.Settings}
  for(const key of Object.keys(formPages)){
   if(lastSaved.language!==state.Settings.Language)feedback(formPages[key])
@@ -630,6 +723,7 @@ async function submitForm(key){
    payload={Items,Start,End,Interval,Enabled:$('enable').checked}
   }
  }
+ if(key!=='new'&&$(key+'Zone').value!==lastSaved.zone)payload.TimeZone=$(key+'Zone').value
  const endpoint={new:'run',schedule:'plan',settings:'settings'}[key]
  fields.disabled=true
  feedback(form,key==='new'?t('正在启动…','Starting…'):t('正在保存…','Saving…'))
@@ -645,7 +739,7 @@ async function submitForm(key){
    updateForm(key)
    if(page===key)feedback(form,key==='settings'?t('设置已保存。','Settings saved.'):t('定时计划已保存。','Schedule saved.'))
   }
- }catch(e){fail(e.message)}
+ }catch(e){fail(e.message.trim()==='invalid_time_zone'?t('服务器不支持此时区，请选择其他时区。','Unsupported time zone. Choose another.'):e.message)}
  finally{fields.disabled=false}
 }
 function trend(){
@@ -683,7 +777,7 @@ function render(){
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  const runs=state.Runs,p=state.Plan
- $('plan').textContent=p.Enabled?t('每日 ','Daily ')+p.Start+' – '+p.End+t(' · 每 ',' · every ')+p.Interval+t(' 分钟',' min'):t('定时计划未开启','Schedule off')
+ $('plan').textContent=(p.Enabled?t('每日 ','Daily ')+p.Start+' – '+p.End+t(' · 每 ',' · every ')+p.Interval+t(' 分钟',' min'):t('定时计划未开启','Schedule off'))+' · '+(state.Settings.TimeZone||defaultZone)
  $('trend').innerHTML=trend()
  $('count').textContent=runs.length+t(' 次',' runs')
  $('manage').disabled=!runs.some(r=>r.Status!=='running')
@@ -706,7 +800,7 @@ function render(){
  if(!r)return
  const n=r.Steps.filter(s=>!['running','waiting','skipped','interrupted','canceled'].includes(s.Status)).length
  let html='<div class=row><h2>'+stamp(r)+'　'+badge(r.Status)+'</h2><div>'+n+' / '+r.Steps.length+t(' 项已结束 ',' tests finished ')+(r.Status=='running'?'<button onclick="cancelRun()">'+t('停止','Stop')+'</button>':'')+'</div></div><div class=bar><div style="width:'+100*n/r.Steps.length+'%"></div></div>'
- html+='<div class=row><p>'+policy(r.Settings)+'</p>'+(r.Status==='running'?'':'<button class="link danger" onclick="openCleanup(selectedRunID)">'+t('删除本次数据','Delete run data')+'</button>')+'</div>'
+ html+='<div class=row><p>'+displayClock.offset(new Date(r.Start))+' · '+policy(r.Settings)+'</p>'+(r.Status==='running'?'':'<button class="link danger" onclick="openCleanup(selectedRunID)">'+t('删除本次数据','Delete run data')+'</button>')+'</div>'
  if(r.FilesCleared)html+='<p>'+t('本次报告和日志已清理，仅保留测评摘要。','Reports and logs removed. Only the summary remains.')+'</p>'
  if(r.Success)html+='<p>'+t('TCP 目标握手成功率','TCP handshake success')+'　<b>'+r.Success+'</b></p>'
  if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{

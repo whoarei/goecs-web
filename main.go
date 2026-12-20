@@ -19,6 +19,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	_ "time/tzdata" // Minimal containers may not have system zoneinfo.
 )
 
 //go:embed index.html
@@ -55,10 +56,17 @@ type State struct {
 type Settings struct {
 	Language string
 	Upload   bool
+	TimeZone string `json:",omitempty"`
 }
 
-func (s Settings) valid() bool {
-	return s.Language == "zh" || s.Language == "en"
+const defaultTimeZone = "Asia/Shanghai"
+
+func loadZone(name string) (*time.Location, error) {
+	// Do not accept "" (implicit UTC), Local (host-dependent), or paths.
+	if name != "UTC" && (!strings.Contains(name, "/") || strings.HasPrefix(name, "/") || strings.Contains(name, "..") || len(name) > 100) {
+		return nil, fmt.Errorf("invalid time zone")
+	}
+	return time.LoadLocation(name)
 }
 
 func loadState(b []byte) (State, error) {
@@ -70,8 +78,14 @@ func loadState(b []byte) (State, error) {
 	if next.Settings.Language == "" && !next.Settings.Upload {
 		next.Settings.Language = "zh"
 	}
-	if !next.Settings.valid() || !next.Plan.valid() {
+	if next.Settings.TimeZone == "" {
+		next.Settings.TimeZone = defaultTimeZone
+	}
+	if (next.Settings.Language != "zh" && next.Settings.Language != "en") || !next.Plan.valid() {
 		return State{}, fmt.Errorf("invalid settings or plan")
+	}
+	if _, err := loadZone(next.Settings.TimeZone); err != nil {
+		return State{}, err
 	}
 	for _, r := range next.Runs {
 		if r == nil {
@@ -90,7 +104,6 @@ var stop context.CancelFunc
 var root context.Context
 var engine string
 var workers sync.WaitGroup
-var zone = time.FixedZone("CST", 8*3600)
 var clock = regexp.MustCompile("^([01][0-9]|2[0-3]):[0-5][0-9]$")
 
 func (p Plan) valid() bool {
@@ -103,7 +116,7 @@ func (p Plan) valid() bool {
 	}
 	return len(seen) > 0 && (!p.Enabled || (clock.MatchString(p.Start) && clock.MatchString(p.End) && p.Start < p.End && p.Interval >= 5 && p.Interval <= 240))
 }
-func (p Plan) due(t time.Time) bool {
+func (p Plan) due(t time.Time, zone *time.Location) bool {
 	if !p.Enabled {
 		return false
 	}
@@ -360,20 +373,21 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Language string
 			Upload   *bool
+			TimeZone *string
 		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input) != nil || input.Upload == nil || !(Settings{Language: input.Language}).valid() {
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input) != nil || input.Upload == nil || (input.Language != "zh" && input.Language != "en") {
 			http.Error(w, "Invalid language or upload option", 400)
 			return
 		}
-		previous := state.Settings
-		state.Settings = Settings{Language: input.Language, Upload: *input.Upload}
-		if err := save(); err != nil {
-			state.Settings = previous
-			http.Error(w, err.Error(), 500)
-		}
+		next := state.Settings
+		next.Language, next.Upload = input.Language, *input.Upload
+		savePreferences(w, next, state.Plan, input.TimeZone)
 		return
 	}
-	var p Plan
+	var p struct {
+		Plan
+		TimeZone *string
+	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || !p.valid() {
 		http.Error(w, "请检查项目、时间和间隔", 400)
 		return
@@ -384,27 +398,51 @@ func handler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 409)
 		}
 	case "/plan":
-		old := state.Plan
-		state.Plan = p
-		if err := save(); err != nil {
-			state.Plan = old
-			http.Error(w, err.Error(), 500)
-		}
+		savePreferences(w, state.Settings, p.Plan, p.TimeZone)
 	default:
 		http.NotFound(w, r)
 	}
 }
+
+// Both forms edit the same zone. Omitting it keeps the current value for
+// older clients and for drafts where only unrelated fields were changed.
+func savePreferences(w http.ResponseWriter, settings Settings, plan Plan, name *string) {
+	if name != nil {
+		if _, err := loadZone(*name); err != nil {
+			http.Error(w, "invalid_time_zone", 400)
+			return
+		}
+		settings.TimeZone = *name
+	}
+	previous := state
+	state.Settings, state.Plan = settings, plan
+	if err := save(); err != nil {
+		state = previous
+		http.Error(w, err.Error(), 500)
+	}
+}
+
 func schedule() {
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	var last int64
+	var zone *time.Location
 	for {
 		select {
 		case <-root.Done():
 			return
 		case t := <-tick.C:
 			mu.Lock()
-			if minute := t.Unix() / 60; minute != last && state.Plan.due(t) {
+			if zone == nil || zone.String() != state.Settings.TimeZone {
+				var err error
+				zone, err = loadZone(state.Settings.TimeZone)
+				if err != nil {
+					mu.Unlock()
+					log.Printf("schedule: %v", err)
+					continue
+				}
+			}
+			if minute := t.Unix() / 60; minute != last && state.Plan.due(t, zone) {
 				last = minute
 				if len(state.Runs) == 0 || state.Runs[0].Start.Unix()/60 != minute {
 					if err := launch(state.Plan.Items, "定时"); err != nil {
@@ -427,7 +465,7 @@ func main() {
 		log.Fatal(err)
 	}
 	state.Plan = Plan{[]string{"ping", "tcp", "backtrace"}, "18:00", "23:59", 30, false}
-	state.Settings = Settings{Language: "zh"}
+	state.Settings = Settings{Language: "zh", TimeZone: defaultTimeZone}
 	if b, e := os.ReadFile("state.json"); e == nil {
 		state, err = loadState(b)
 		if err != nil {

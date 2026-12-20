@@ -11,6 +11,10 @@ import (
 
 func TestPlan(t *testing.T) {
 	p := Plan{[]string{"ping", "tcp"}, "18:00", "23:59", 30, true}
+	zone, err := loadZone(defaultTimeZone)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !p.valid() {
 		t.Fatal(p)
 	}
@@ -18,14 +22,45 @@ func TestPlan(t *testing.T) {
 		when string
 		ok   bool
 	}{{"09:30", false}, {"10:00", true}, {"10:05", false}, {"15:30", true}, {"15:59", false}} {
-		d, _ := time.Parse("15:04", c.when)
-		if p.due(d) != c.ok {
+		d, _ := time.Parse("2006-01-02 15:04", "2026-12-20 "+c.when)
+		if p.due(d, zone) != c.ok {
 			t.Fatal(c.when)
 		}
 	}
 	p.Interval = 0
 	if p.valid() {
 		t.Fatal("zero interval")
+	}
+}
+
+func TestZoneScheduling(t *testing.T) {
+	for _, c := range []struct {
+		zone, utc, start, end string
+		due                   bool
+	}{
+		{"Asia/Shanghai", "2026-01-01T16:15Z", "00:15", "01:00", true},
+		{"UTC", "2026-01-01T16:15Z", "00:15", "01:00", false},
+		{"Asia/Kathmandu", "2026-01-01T18:15Z", "00:00", "01:00", true},
+		{"America/New_York", "2026-01-01T23:00Z", "18:00", "18:30", true},
+		{"America/New_York", "2026-07-01T23:00Z", "18:00", "18:30", false},
+		{"America/New_York", "2026-07-01T22:00Z", "18:00", "18:30", true},
+		// Spring skips 02:00, autumn has two distinct 01:30 instants.
+		{"America/New_York", "2026-03-08T07:00Z", "02:00", "03:00", false},
+		{"America/New_York", "2026-11-01T05:30Z", "01:30", "02:00", true},
+		{"America/New_York", "2026-11-01T06:30Z", "01:30", "02:00", true},
+	} {
+		zone, err := loadZone(c.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now, err := time.Parse("2006-01-02T15:04Z", c.utc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := Plan{Start: c.start, End: c.end, Interval: 30, Enabled: true}
+		if p.due(now, zone) != c.due {
+			t.Errorf("unexpected result: %+v", c)
+		}
 	}
 }
 func TestFlags(t *testing.T) {
@@ -53,8 +88,8 @@ func TestSettings(t *testing.T) {
 	defer func() { state = before }()
 	var err error
 	state, err = loadState([]byte(`{"Plan":{"Items":["ping"]},"Runs":[{"ID":"7"}]}`))
-	zh := Settings{Language: "zh"}
-	if err != nil || state.Settings != zh || state.Runs[0].Settings != zh {
+	zh := Settings{Language: "zh", TimeZone: defaultTimeZone}
+	if err != nil || state.Settings != zh || state.Runs[0].Settings != (Settings{Language: "zh"}) {
 		t.Fatal(err, state)
 	}
 	post := func(body string, want int) {
@@ -68,23 +103,56 @@ func TestSettings(t *testing.T) {
 	}
 	post(`{"Language":"fr","Upload":true}`, 400)
 	post(`{"Language":"en"}`, 400)
+	post(`{"Language":"en","Upload":true,"TimeZone":"Local"}`, 400)
+	post(`{"Language":"en","Upload":true,"TimeZone":"Asia/Unknown"}`, 400)
+	post(`{"Language":"en","Upload":true,"TimeZone":""}`, 400)
+	if state.Settings != zh {
+		t.Fatal("invalid zone changed settings")
+	}
+	post(`{"Language":"zh","Upload":false,"TimeZone":"Europe/London"}`, 200)
 	post(`{"Language":"en","Upload":true}`, 200)
 	b, err := os.ReadFile("state.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := loadState(b)
-	if err != nil || got.Settings != (Settings{"en", true}) || got.Runs[0].Settings != zh || got.Plan.Items[0] != "ping" {
+	if err != nil || got.Settings != (Settings{Language: "en", Upload: true, TimeZone: "Europe/London"}) || got.Runs[0].Settings != (Settings{Language: "zh"}) || got.Plan.Items[0] != "ping" {
 		t.Fatal(err, got)
 	}
-	post(`{"Language":"zh","Upload":false}`, 200)
+	post(`{"Language":"zh","Upload":false,"TimeZone":"Asia/Shanghai"}`, 200)
 	if err = os.Mkdir("state.tmp", 0700); err != nil {
 		t.Fatal(err)
 	}
-	post(`{"Language":"en","Upload":true}`, 500)
+	post(`{"Language":"en","Upload":true,"TimeZone":"UTC"}`, 500)
 	if state.Settings != zh {
 		t.Fatal("rollback failed")
 	}
+}
+func TestPlanUpdatesSharedZone(t *testing.T) {
+	cleanupFixture(t)
+	post := func(name string, want int) {
+		r := httptest.NewRequest("POST", "/plan", strings.NewReader(`{"Items":["cpu"],"Start":"17:00","End":"21:00","Interval":15,"Enabled":true,"TimeZone":"`+name+`"}`))
+		r.Header.Set("X-Goecs", "1")
+		w := httptest.NewRecorder()
+		handler(w, r)
+		if w.Code != want {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
+	post("../UTC", 400)
+	if state.Plan.Start != "18:00" {
+		t.Fatal("invalid request changed plan")
+	}
+	post("America/New_York", 200)
+	if state.Settings.TimeZone != "America/New_York" || state.Plan.Start != "17:00" || state.Settings.Language != "en" || state.Runs[0].Settings.TimeZone != defaultTimeZone {
+		t.Fatal(state)
+	}
+	assertHistorySaved(t)
+	if err := os.Mkdir("state.tmp", 0700); err != nil {
+		t.Fatal(err)
+	}
+	post("UTC", 500)
+	assertHistorySaved(t)
 }
 func TestPing(t *testing.T) {
 	a := pingStats("电信武汉 40 | 电信上海 9999 | 电信广东 12 |\n联通北京 9999 | 移动北京 0 |")
