@@ -91,9 +91,24 @@ dialog::backdrop{background:#081d2d77}
 #zoneName{display:block;overflow-wrap:anywhere}
 .formPage .checkLine{display:flex;align-items:center;gap:9px;font-weight:600}
 .formPage .confirmUpload{padding:14px;margin-top:16px;border-radius:8px}
-.timeFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:17px 0 8px}
-.timeFields label{color:var(--muted);font-size:13px}
-.timeFields input{display:block;width:100%;min-width:0;margin-top:6px;padding:9px 12px;font-size:15px;color:var(--ink)}
+.timeFields{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;gap:14px;margin:17px 0 8px}
+.timeFields>div{min-width:0}
+.timeFields label,.timeFields .fieldLabel{color:var(--muted);font-size:13px}
+.fieldLabel{display:flex;align-items:center;gap:8px;min-height:25px;margin-bottom:6px}
+.fieldLabel .link{font-size:13px;padding:0 4px}
+.timeFields input,.durationBox{display:block;width:100%;min-width:0;height:44px;padding:8px 10px;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.durationBox{display:flex;align-items:center;gap:5px;padding:0 9px;border:1px solid #d7e1e6;border-radius:8px}
+.durationBox input{flex:1;height:34px;padding:2px 0 2px 4px;border:0}
+.durationBox label{white-space:nowrap}
+.durationBox label:first-of-type{padding-right:8px;border-right:1px solid var(--rule)}
+@media(max-width:1040px){.timeFields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){
+ .timeFields{gap:8px}
+ .durationBox{padding:0 5px;gap:3px}
+ .durationBox input{appearance:textfield}
+ .durationBox input::-webkit-inner-spin-button{appearance:none}
+ .durationBox label:first-of-type{padding-right:4px}
+}
 .presets{gap:7px}
 .presets button{font-size:13px;padding:6px 12px}
 .presets button[aria-pressed=true]{color:#066658;border-color:#88cabe;background:#ecfbf7}
@@ -152,9 +167,7 @@ pre.error{color:#ffccab}
  .formPage section{padding:16px}
  .zoneField .cluster{flex-basis:100%;justify-content:flex-start}
  .zoneField select{width:100%}
- .timeFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .timeFields label:last-child{grid-column:1/-1}
- .timeFields input{padding:8px 6px}
+ .timeFields>div>input{padding:8px 6px}
  .formActions .feedback:not(:empty){flex-basis:100%}
  .presets button{padding:5px 9px}
  .cards{grid-template-columns:1fr}
@@ -255,12 +268,30 @@ button.destructive:hover{background:#952819}
    <p class="muted zonePreview"></p>
    <p class="muted zoneChanged" hidden></p>
    <div class=timeFields>
-    <label><span data-en="Start time">开始时间</span><input type=time id=start required></label>
-    <label><span data-en="End time">结束时间</span> <span id=nextDay class=pill aria-hidden=true hidden data-en="Next day">次日</span><input type=time id=end required></label>
-    <label><span data-en="Interval (minutes)">间隔（分钟）</span><input type=number min=5 max=240 required id=interval></label>
+    <div>
+     <div class=fieldLabel><label for=start data-en="Start time">开始时间</label><button type=button id=startNow class=link data-en="Now">现在</button></div>
+     <input type=time id=start required>
+    </div>
+    <div>
+     <div class=fieldLabel id=durationLabel data-en="Duration">持续时间</div>
+     <div class=durationBox role=group aria-labelledby=durationLabel>
+      <input type=number id=durationHours min=0 max=23 step=1 required inputmode=numeric>
+      <label for=durationHours data-en="h">小时</label>
+      <input type=number id=durationMinutes min=0 max=59 step=1 required inputmode=numeric>
+      <label for=durationMinutes data-en="min">分钟</label>
+     </div>
+    </div>
+    <div>
+     <div class=fieldLabel><label for=end data-en="End time">结束时间</label><span id=nextDay class=pill hidden data-en="Next day">次日</span></div>
+     <input type=time id=end required>
+    </div>
+    <div>
+     <label class=fieldLabel for=interval data-en="Interval (minutes)">间隔（分钟）</label>
+     <input type=number min=5 max=240 required id=interval>
+    </div>
    </div>
    <p id=windowPreview class=countLabel role=status></p>
-   <p class=muted data-en="An earlier end time means the next day. Intervals of 5–240 minutes continue across midnight. The end time is excluded. Skips if another run is active.">结束时间早于开始时间时自动跨到次日。间隔为 5 至 240 分钟，零点不重置。结束时刻不触发，已有任务运行时跳过本轮。</p>
+   <p class=muted data-en="Changing the start or duration updates the end time. An earlier end means the next day. The end time is excluded. Busy runs are skipped.">修改开始时间或持续时间会自动更新结束时间。结束时间早于开始时间时按次日计算。结束时刻不触发，已有任务运行时跳过本轮。</p>
   </section>
   <div class=picker></div>
   <div class=formActions>
@@ -496,6 +527,14 @@ function updateZoneClock(){
  if(!state.Settings||!['settings','schedule'].includes(page))return
  const form=formPages[page],zone=$(page+'Zone').value
  const clock=clockFor(zone)
+ if(page==='schedule'&&followStart&&!form.querySelector('fieldset').disabled){
+  const current=clock.time(now).slice(11,16)
+  if($('start').value!==current){
+   $('start').value=current
+   updateEnd()
+   updateWindowPreview()
+  }
+ }
  const live=clock.zone===zone?t('当前时间','Current time'):t('浏览器不支持此时区，显示 UTC','Time zone unsupported by browser. Showing UTC')
  form.querySelector('.zonePreview').textContent=live+' · '+clock.time(now)+' · '+clock.offset(now)
  const warning=form.querySelector('.zoneChanged')
@@ -625,7 +664,7 @@ function choose(form,keys){
 }
 function updatePicker(form){
  const items=itemsOf(form)
- form.querySelector('.countLabel').textContent=t('已选 '+items.length+' / '+presets.all.length,items.length+' of '+presets.all.length+' selected')
+ form.querySelector('.picker .countLabel').textContent=t('已选 '+items.length+' / '+presets.all.length,items.length+' of '+presets.all.length+' selected')
  for(const button of form.querySelectorAll('[data-preset]')){
   const keys=presets[button.dataset.preset]
   button.setAttribute('aria-pressed',String(items.length===keys.length&&keys.every(k=>items.includes(k))))
@@ -637,28 +676,68 @@ function updateConsent(){
  if(!enabling)$('acceptUpload').checked=false
  $('savePrefs').disabled=enabling&&!$('acceptUpload').checked
 }
+// Daily plans use wall-clock minutes. Only Start and End are persisted.
+const dayMinutes=24*60
+let followStart=false
+function defaultWindow(plan){
+ // A disabled installation from before the duration fields has this preset.
+ return !plan.Enabled&&!plan.Configured&&(
+  !plan.Start||!plan.End||
+  (plan.Start==='18:00'&&plan.End==='23:59'&&plan.Interval===30&&plan.Items.join()===presets.peak.join())
+ )
+}
+function clockMinutes(value){
+ const [hours,minutes]=value.split(':').map(Number)
+ return hours*60+minutes
+}
+function durationValue(){
+ const hours=$('durationHours').valueAsNumber,minutes=$('durationMinutes').valueAsNumber
+ if(!Number.isInteger(hours)||hours<0||hours>23||!Number.isInteger(minutes)||minutes<0||minutes>59)return NaN
+ return hours*60+minutes
+}
+function setDuration(minutes){
+ $('durationHours').value=Math.floor(minutes/60)
+ $('durationMinutes').value=minutes%60
+}
+function updateEnd(){
+ const start=$('start').value,duration=durationValue()
+ if(!start||!duration){$('end').value='';return}
+ const end=(clockMinutes(start)+duration)%dayMinutes
+ const pad=n=>String(n).padStart(2,'0')
+ $('end').value=pad(Math.floor(end/60))+':'+pad(end%60)
+}
+function updateDuration(){
+ const start=$('start').value,end=$('end').value
+ if(start&&end)setDuration((clockMinutes(end)-clockMinutes(start)+dayMinutes)%dayMinutes)
+}
+function setStartNow(){
+ followStart=true
+ $('start').value=clockFor($('scheduleZone').value).time(new Date()).slice(11,16)
+ updateEnd()
+}
 function scheduleLabel(start,end,interval){
  const tomorrow=end<start?t('次日 ','next day '):''
  return t('每日 ','Daily ')+start+' – '+tomorrow+end+t(' · 每 ',' · every ')+interval+t(' 分钟',' min')
 }
 function timeError(start,end,interval){
+ if(!durationValue())return t('持续时间须为 1 分钟至 23 小时 59 分钟。','Duration must be between 1 minute and 23 hours 59 minutes.')
  if(!start||!end)return t('请填写开始和结束时间。','Enter the start and end times.')
- if(start===end)return t('开始和结束时间不能相同。','Start and end times must differ.')
  if(!Number.isInteger(interval)||interval<5||interval>240)return t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.')
  return ''
+}
+function updateWindowPreview(){
+ const start=$('start').value,end=$('end').value,interval=Number($('interval').value)
+ const error=timeError(start,end,interval)
+ $('nextDay').hidden=!start||!end||end>=start
+ $('windowPreview').className=error?'danger':'countLabel'
+ $('windowPreview').textContent=error||scheduleLabel(start,end,interval)
+ formPages.schedule.querySelector('[type=submit]').disabled=!!error
 }
 function updateForm(key){
  const form=formPages[key]
  if(key==='settings')updateConsent()
  else updatePicker(form)
- if(key==='schedule'){
-  const start=$('start').value,end=$('end').value,interval=Number($('interval').value)
-  const error=timeError(start,end,interval)
-  $('nextDay').hidden=!start||!end||end>=start
-  $('windowPreview').className=error?'danger':'countLabel'
-  $('windowPreview').textContent=error||scheduleLabel(start,end,interval)
-  form.querySelector('[type=submit]').disabled=!!error
- }
+ if(key==='schedule')updateWindowPreview()
  $('unsaved').hidden=page==='dashboard'||page==='new'||!dirty.has(page)
 }
 function resetDraft(key){
@@ -672,9 +751,16 @@ function resetDraft(key){
   const plan=state.Plan
   choose(form,plan.Items)
   $('enable').checked=plan.Enabled
-  $('start').value=plan.Start
-  $('end').value=plan.End
-  $('interval').value=plan.Interval
+  $('interval').value=plan.Interval||30
+  if(defaultWindow(plan)){
+   setDuration(6*60)
+   setStartNow()
+  }else{
+   followStart=false
+   $('start').value=plan.Start
+   $('end').value=plan.End
+   updateDuration()
+  }
  }else choose(form,presets.peak)
  dirty.delete(key)
  feedback(form)
@@ -704,6 +790,13 @@ for(const [key,form] of Object.entries(formPages)){
   for(const button of form.querySelectorAll('[data-preset]')){
    button.onclick=()=>{choose(form,presets[button.dataset.preset]);changed()}
   }
+ }
+ if(key==='schedule'){
+  $('startNow').onclick=()=>{setStartNow();changed()}
+  $('start').oninput=()=>{followStart=false;updateEnd()}
+  $('end').oninput=()=>{followStart=false;updateDuration()}
+  $('durationHours').oninput=updateEnd
+  $('durationMinutes').oninput=updateEnd
  }
  form.oninput=changed
  form.querySelector('.reset').onclick=()=>resetDraft(key)
@@ -750,6 +843,7 @@ async function submitForm(key){
   await api(endpoint,payload)
   dirty.delete(key)
   if(key==='new')selectedRunID=''
+  if(key==='schedule')followStart=false
   await refresh()
   if(key==='new'){
    resetDraft('new')

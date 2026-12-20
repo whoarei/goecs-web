@@ -34,6 +34,7 @@ type Plan struct {
 	Start, End string
 	Interval   int
 	Enabled    bool
+	Configured bool `json:",omitempty"`
 }
 type Step struct {
 	Key, Status, Reason string
@@ -459,6 +460,8 @@ func handler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 409)
 		}
 	case "/plan":
+		// A saved (even disabled) window must not follow the current time.
+		p.Configured = true
 		savePreferences(w, state.Settings, p.Plan, p.TimeZone)
 	default:
 		http.NotFound(w, r)
@@ -529,7 +532,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	state.Plan = Plan{[]string{"ping", "tcp", "backtrace"}, "18:00", "23:59", 30, false}
+	// Until the first save, the browser previews the current local minute
+	// and a six-hour window in the chosen time zone.
+	state.Plan = Plan{Items: []string{"ping", "tcp", "backtrace"}, Interval: 30}
 	state.Settings = Settings{Language: "zh", TimeZone: defaultTimeZone}
 	if b, e := os.ReadFile("state.json"); e == nil {
 		state, err = loadState(b)

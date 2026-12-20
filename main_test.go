@@ -10,7 +10,7 @@ import (
 )
 
 func TestPlan(t *testing.T) {
-	p := Plan{[]string{"ping", "tcp"}, "18:00", "23:59", 30, true}
+	p := Plan{Items: []string{"ping", "tcp"}, Start: "18:00", End: "23:59", Interval: 30, Enabled: true}
 	zone, err := loadZone(defaultTimeZone)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func TestOvernightPlan(t *testing.T) {
 		{"22:55", "00:01", 90, []string{"22:55"}},
 		{"18:00", "02:00", 30, []string{"18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00", "22:30", "23:00", "23:30", "00:00", "00:30", "01:00", "01:30"}},
 	} {
-		p := Plan{[]string{"ping"}, tc.start, tc.end, tc.interval, true}
+		p := Plan{Items: []string{"ping"}, Start: tc.start, End: tc.end, Interval: tc.interval, Enabled: true}
 		if !p.valid() {
 			t.Fatal(p)
 		}
@@ -85,6 +85,19 @@ func TestOvernightPlanAPI(t *testing.T) {
 	post("24:00", 400)
 	if state.Plan.End != "01:10" {
 		t.Fatal(state.Plan)
+	}
+	assertHistorySaved(t)
+}
+
+func TestDisabledWindowPersistsAfterSave(t *testing.T) {
+	cleanupFixture(t)
+	body := `{"Items":["ping","tcp","backtrace"],"Start":"18:00","End":"23:59","Interval":30,"Enabled":false}`
+	r := httptest.NewRequest("POST", "/plan", strings.NewReader(body))
+	r.Header.Set("X-Goecs", "1")
+	w := httptest.NewRecorder()
+	handler(w, r)
+	if w.Code != 200 || !state.Plan.Configured || state.Plan.Enabled || state.Plan.Start != "18:00" || state.Plan.End != "23:59" {
+		t.Fatal(w.Code, state.Plan)
 	}
 	assertHistorySaved(t)
 }
