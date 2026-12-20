@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="title desc">
+  <title id="title">GoECS Web 总体架构</title>
+  <desc id="desc">Web 服务统一调度手动和定时任务。GoECS 逐项测评，报告和状态存储在本地。网络测评访问第三方，报告上传默认关闭。</desc>
+  <defs>
+    <marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path fill="#45647a" d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <marker id="start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path fill="#45647a" d="M10 0 0 5 10 10Z"/>
+    </marker>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-size:16px;text-anchor:middle;fill:#203d51}
+      .head{font-weight:700;font-size:19px}
+      .note{fill:#49657a;font-size:15px}
+      .box{fill:white;stroke:#b5ccd9}
+      .edge{fill:none;stroke:#45647a;stroke-width:2;marker-end:url(#end)}
+      .both{marker-start:url(#start)}
+    </style>
+  </defs>
+  <rect width="960" height="600" fill="#f6f9fb" rx="16"/>
+  <rect x="22" y="22" width="916" height="69" rx="10" fill="#123244"/>
+  <text class="head" x="480" y="51" style="fill:white">浏览器 · GoECS Web 测评工作台</text>
+  <text x="480" y="76" style="fill:#bce7e3">设置与计划　／　任务进度　／　历史报告与趋势</text>
+  <rect x="22" y="145" width="641" height="433" rx="14" fill="#e5f5f1" stroke="#80beaf"/>
+  <text class="head" x="342" y="176">单机部署 · Linux 原生或 Docker 容器</text>
+  <rect class="box" x="45" y="195" width="595" height="156" rx="10"/>
+  <text class="head" x="342" y="224">Go Web 服务</text>
+  <g fill="#eef5fa">
+    <rect x="59" y="242" width="179" height="90" rx="7"/>
+    <rect x="253" y="242" width="179" height="90" rx="7"/>
+    <rect x="447" y="242" width="179" height="90" rx="7"/>
+  </g>
+  <text x="148" y="275">HTTP 接口</text>
+  <text class="note" x="148" y="305">认证 · 配置 · 查询</text>
+  <text x="342" y="275">调度与串行执行</text>
+  <text class="note" x="342" y="305">手动 · 定时 · 取消</text>
+  <text x="536" y="275">报告解析</text>
+  <text class="note" x="536" y="305">三网延迟 · 握手率</text>
+  <rect class="box" x="45" y="422" width="258" height="129" rx="10"/>
+  <text class="head" x="174" y="453">GoECS CLI</text>
+  <text x="174" y="485">14 个可选测评项目</text>
+  <text class="note" x="174" y="518">每项启动独立进程</text>
+  <rect class="box" x="382" y="422" width="258" height="129" rx="10"/>
+  <text class="head" x="511" y="453">本地持久化存储</text>
+  <text x="511" y="485">设置 · 计划 · 任务摘要</text>
+  <text class="note" x="511" y="518">JSON 报告 · 运行日志</text>
+  <rect x="693" y="145" width="245" height="433" rx="14" fill="#fff6e7" stroke="#dfcba5"/>
+  <text class="head" x="815" y="176">第三方服务</text>
+  <rect class="box" x="707" y="195" width="217" height="135" rx="10"/>
+  <text class="head" x="815" y="231">网络测试节点</text>
+  <text x="815" y="264">联网预检 · IP 查询</text>
+  <text class="note" x="815" y="298">Ping · TCP · 带宽测速</text>
+  <rect class="box" x="707" y="422" width="217" height="129" rx="10"/>
+  <text class="head" x="815" y="453">报告分享服务</text>
+  <text x="815" y="485">paste.spiritlhl.net</text>
+  <text x="815" y="518" style="fill:#94500d;font-weight:700">上传默认关闭</text>
+  <path class="edge both" d="M148 91V195"/>
+  <text class="note" x="329" y="124">HTTP · 端口 8787 · 每 2 秒轮询状态</text>
+  <path class="edge" d="M174 351V422"/>
+  <text x="121" y="393">逐项调用</text>
+  <path class="edge both" d="M511 351V422"/>
+  <text x="552" y="403">读写</text>
+  <path class="edge" d="M303 488H382"/>
+  <text class="note" x="342" y="476">写入</text>
+  <path d="M503 379Q511 364 519 379" fill="none" stroke="#e5f5f1" stroke-width="8"/>
+  <path class="edge" d="M248 422V379H503Q511 364 519 379H676V263H707"/>
+  <text class="note" x="367" y="403">预检与测评请求</text>
+  <path class="edge" stroke-dasharray="6 5" d="M174 551V565H677V488H707"/>
+  <rect x="329" y="554" width="225" height="22" fill="#e5f5f1"/>
+  <text class="note" x="441" y="571">仅开启后上传单项文本报告</text>
+</svg>
