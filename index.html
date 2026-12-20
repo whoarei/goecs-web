@@ -2,7 +2,123 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-en="GoECS Web · Benchmarks">GoECS Web · 测评工作台</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#172b38;background:#f3f6f8}header{background:#102635;color:white}main,header>div{max-width:1200px;margin:auto;padding:0 24px}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:68px}header strong{font-size:20px;letter-spacing:-.6px}svg{vertical-align:middle}header span{color:#9ec4cf}h1{font-size:26px;margin:28px 0 20px}h2{font-size:17px;margin:0}p{margin:6px 0;color:#627889}button,input,select{font:inherit;color:inherit;border:1px solid #d7e1e6;border-radius:8px;padding:8px 14px;background:white}button{cursor:pointer;font-weight:550}button:hover,.selected{background:#e6f7f3;border-color:#129986;color:#066658}button:disabled{opacity:.5;cursor:default}.primary{background:#087968;color:white;border-color:#087968}.grid{display:grid;grid-template-columns:310px 1fr;gap:18px}section,aside,dialog{border-radius:14px;border:1px solid #dfe7eb;background:white;padding:20px;min-width:0;margin-bottom:18px}aside{max-height:760px;overflow:auto;align-self:start}small,.muted{font-size:13px;color:#617687;font-weight:400}.history{width:100%;text-align:left;margin-top:10px}.pill{color:#067664;background:#def5ee;border-radius:6px;padding:3px 8px;font-size:12px}.warn{color:#99470f;background:#fff0dd}.bar{background:#e4eeef;border-radius:8px;height:7px;overflow:hidden;margin:14px 0}.bar div{background:#119c88;height:100%}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.card{border:1px solid #e0e9ec;border-radius:9px;padding:12px}.big{font-size:23px;font-weight:650}.line{padding:11px 0;border-top:1px solid #edf1f4}.link{color:#087968;padding:3px 8px;border:none}dialog{width:min(650px,96vw);margin:auto;color:inherit}dialog::backdrop{background:#081d2d77}.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}label{cursor:pointer}input{accent-color:#087968}input[type=time],input[type=number]{padding:6px;width:120px}pre{padding:16px;border-radius:10px;background:#102635;color:#dcfaf3;overflow:auto;max-height:60vh;line-height:1.7}#viewer{width:min(980px,96vw)}#notice{color:#a23a18}.empty{text-align:center;padding:38px 0}.empty svg{display:block;margin:auto auto 14px}.graph{width:100%;height:auto}.plot{overflow:auto}.graph{min-width:500px}summary{cursor:pointer}table{width:100%;text-align:left}td,th{padding:6px}footer{margin:14px 0 32px} @media(max-width:800px){.grid{display:flex;flex-direction:column-reverse;gap:0}aside{width:100%;max-height:340px}main,header>div{padding:0 12px}h1{font-size:21px;margin:16px 0}.checks{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr}.card{padding:8px}section{padding:14px}header span{font-size:11px}}
+*{box-sizing:border-box}
+:root{--nav:288px;--top:68px;--ink:#172b38;--teal:#087968;--muted:#617687;--rule:#dfe7eb}
+body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);background:#f3f6f8}
+svg{vertical-align:middle}
+.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,p{margin:0}
+h1{font-size:20px;letter-spacing:-.4px}
+h2{font-size:17px}
+p{margin:6px 0;color:var(--muted)}
+small,.muted{font-size:13px;color:var(--muted);font-weight:400}
+button,input,select{font:inherit;color:inherit;border:1px solid #d7e1e6;border-radius:8px;padding:8px 14px;background:white}
+button{cursor:pointer;font-weight:550}
+button:hover{background:#e6f7f3;border-color:#129986;color:#066658}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #28b9b3;outline-offset:2px}
+.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.link{color:var(--teal);padding:3px 8px;border:none;background:transparent}
+label,summary{cursor:pointer}
+input{accent-color:var(--teal)}
+input[type=time],input[type=number]{padding:6px;width:120px}
+.row,.cluster{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row{justify-content:space-between}
+[hidden]{display:none!important}
+
+/* Navigation stays in reach even when a long report is open. */
+aside{position:fixed;inset:0 auto 0 0;z-index:5;display:flex;flex-direction:column;width:var(--nav);background:#102635;color:#f5fafc;padding:0 16px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;min-height:var(--top);padding:0 6px;font-size:20px;letter-spacing:-.5px}
+.brand strong{flex:1}
+nav{display:grid;gap:5px;padding:12px 0 18px}
+nav button,aside .link{background:none;color:#d5e4eb;border:0}
+nav button{padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
+nav button:hover,aside .link:hover,.history:hover{background:#203d4f;color:white}
+nav .new{background:#57dfc5;color:#10343b;margin-bottom:6px;font-weight:700}
+nav .new:hover{background:#80ead5;color:#102635}
+.historyTitle{border-top:1px solid #294352;padding:18px 4px 10px;gap:6px}
+.historyTitle h2{font-size:15px}
+.historyTitle small{margin-right:auto;color:#acc3d0}
+.historyTitle .link{font-size:13px;color:#85e3d1;padding:5px 2px}
+#historyList{overflow-y:auto;flex:1 0 130px;scrollbar-width:thin;scrollbar-color:#496374 transparent;padding:2px}
+#historyList p{color:#abc1ce;text-align:center;padding:20px 0}
+.history{width:100%;text-align:left;margin-bottom:6px;background:none;color:#e0edf3;border:1px solid transparent;padding:12px}
+.history .row{gap:4px;font-variant-numeric:tabular-nums}
+.history small{display:block;margin-top:5px;color:#a8bfca;font-size:12px}
+.history.selected{background:#18434b;border-color:#33736f;color:#f4fffd}
+.history .pill{font-size:11px;background:#205150;color:#9ff7db}
+.history .warn{background:#503e2f;color:#ffd69d}
+.version{border-top:1px solid #294352;padding:16px 6px;color:#9ec4cf;font-size:12px}
+#closeNav,#shade{display:none}
+.workspace{margin-left:var(--nav);min-width:0}
+aside[hidden]~.workspace{margin-left:0}
+header{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--rule)}
+header>div,main{max-width:1320px;margin:auto;padding:0 28px}
+header>div{height:calc(var(--top) - 1px)}
+header .cluster{flex-wrap:nowrap}
+#toggleNav,#closeNav{padding:8px;line-height:1}
+#toggleNav{color:#425e71;border-color:#dbe4e9}
+#policy{font-size:13px}
+main{padding-top:22px}
+section,dialog{border-radius:14px;border:1px solid var(--rule);background:white;padding:20px;min-width:0;margin-bottom:18px}
+.pill{color:#067664;background:#def5ee;border-radius:6px;padding:3px 8px;font-size:12px;white-space:nowrap}
+.warn{color:#99470f;background:#fff0dd}
+.bar{background:#e4eeef;border-radius:8px;height:7px;overflow:hidden;margin:14px 0}
+.bar div{background:#119c88;height:100%}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.card{border:1px solid #e0e9ec;border-radius:9px;padding:12px}
+.big{font-size:23px;font-weight:650}
+.line{padding:11px 0;border-top:1px solid #edf1f4}
+dialog{width:min(650px,96vw);margin:auto;color:inherit}
+dialog::backdrop{background:#081d2d77}
+.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+#notice{color:#a23a18}
+.empty{text-align:center;padding:38px 0}
+.graph{width:100%;height:auto;min-width:500px}
+.plot{overflow:auto}
+footer{margin:14px 0 32px}
+#detail{scroll-margin-top:calc(var(--top) + 12px)}
+#runPanel{padding-bottom:6px}
+#steps{margin-top:14px}
+.step{border-top:1px solid var(--rule);scroll-margin-top:calc(var(--top) + 8px)}
+.stepHead{display:flex;align-items:center;gap:12px;padding:15px 8px;list-style:none;background:white;flex-wrap:wrap}
+.stepHead::-webkit-details-marker{display:none}
+.stepHead b{font-size:15px}
+.stepHead small{margin-left:auto}
+.stepHead .reason{flex-basis:100%;margin:0 0 0 28px;overflow-wrap:anywhere}
+.stepHead .icon{width:16px;height:16px;color:#618091}
+summary.stepHead:hover,details[open] .stepHead{background:#f1faf8;color:#076a5e}
+details[open] .stepHead{position:sticky;top:var(--top);z-index:1}
+details[open] .stepHead .icon{transform:rotate(90deg);color:var(--teal)}
+.stepBody{padding:12px 0 18px}
+.tools{gap:8px;margin-bottom:10px}
+.tools .cluster{gap:4px}
+.tools button{font-size:13px;padding:5px 9px;border-color:transparent}
+.tools button[aria-pressed=true]{color:#066658;background:#e4f5f1;border-color:#a4dacf}
+.tools button:hover{color:#066658;border-color:#a4dacf}
+.tools .icon{width:15px;height:15px;margin-right:4px}
+pre{margin:0;padding:18px;border-radius:10px;background:#102635;color:#e0f3f5;overflow-x:auto;font:13px/1.75 Consolas,"Liberation Mono","Microsoft YaHei",monospace;tab-size:4}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+pre.error{color:#ffccab}
+@media(max-width:800px){
+ :root{--nav:min(310px,88vw);--top:58px}
+ .workspace{margin-left:0}
+ body.drawer{overflow:hidden}
+ body.drawer #shade{display:block;position:fixed;inset:0;background:#081d2d87;z-index:4}
+ #closeNav{display:block}
+ main,header>div{padding:0 12px}
+ main{padding-top:12px}
+ header>div{flex-wrap:nowrap!important;gap:6px!important}
+ header .cluster{gap:7px}
+ h1{font-size:17px;white-space:nowrap}
+ #policy{font-size:11px;text-align:right;white-space:normal}
+ .checks{grid-template-columns:1fr 1fr}
+ .cards{grid-template-columns:1fr}
+ .card{padding:8px}
+ section{padding:14px}
+ .stepHead{gap:7px;padding:13px 3px}
+ pre{padding:12px}
+}
 .danger{color:#ab3428}
 .danger:hover{color:#92281f;background:#fff4f1;border-color:#cb7064}
 button.destructive{background:#b63829;border-color:#b63829;color:#fff}
@@ -28,16 +144,47 @@ button.destructive:hover{background:#952819}
 #cleanupDone:not(:empty){background:#def5ee;color:#086e5f;border-radius:8px;padding:10px 16px;margin-bottom:14px}
 @media(max-width:500px){#cleanup{padding:15px}#pickList label{flex-wrap:wrap}#pickList small{margin-left:25px}}
 </style>
-<header><div><strong><svg width="39" height="32" viewBox="0 0 39 32"><rect width="32" height="32" rx="9" fill="#57dfc5"/><path d="M4 17H10L14 8L19 24L23 14L25 17H29" stroke="#102635" stroke-width="2.4" fill="none"/></svg>GoECS Web</strong><span data-en="v0.2.44 / UTC+8">v0.2.44　/　北京时间</span></div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-menu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16M6 9h1m-1 4h1"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+ <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h2"/></symbol>
+ <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+</svg>
+<aside id=sidebar hidden>
+ <div class=brand>
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#57dfc5"/><path d="M4 17H10L14 8L19 24L23 14L25 17H29" stroke="#102635" stroke-width="2.4" fill="none"/></svg>
+  <strong>GoECS Web</strong>
+  <button id=closeNav class=link onclick="hideDrawer()" aria-label="关闭侧栏"><svg class=icon aria-hidden="true"><use href="#i-close"/></svg></button>
+ </div>
+ <nav>
+  <button class=new id=newButton onclick="hideDrawer();configure(false)" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New run">新建测评</span></button>
+  <button id=scheduleButton onclick="hideDrawer();configure(true)" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-en="Schedule">定时计划</span></button>
+  <button id=prefsButton onclick="hideDrawer();openPrefs()" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-en="Settings">设置</span></button>
+ </nav>
+ <div class="row historyTitle"><h2 data-en="History">测评历史</h2><small id=count></small><button class=link id=manage onclick="hideDrawer();openCleanup()" disabled data-en="Clean up">清理数据</button></div>
+ <div id=historyList></div>
+ <div class=version data-en="GoECS v0.2.44　/　UTC+8">GoECS v0.2.44　/　北京时间</div>
+</aside>
+<div id=shade onclick="hideDrawer()" aria-hidden="true"></div>
+<div id=workspace class=workspace>
+<header><div class=row>
+ <div class=cluster><button id=toggleNav aria-controls=sidebar aria-expanded=false aria-label="展开侧栏" onclick="toggleNavPanel()"><svg class=icon aria-hidden="true"><use href="#i-menu"/></svg></button><h1 data-en="Benchmarks">测评工作台</h1></div>
+ <span id=policy></span>
+</div></header>
 <main>
-<div class=row><h1 data-en="Benchmarks">测评工作台</h1><div><button id=prefsButton onclick="openPrefs()" disabled data-en="Settings">设置</button> <button onclick="configure(true)" data-en="Schedule">定时计划</button> <button class=primary onclick="configure(false)" data-en="+ New run">＋ 新建测评</button></div></div>
-<p id=policy></p>
 <div id=notice role=alert></div>
 <div id=cleanupDone role=status></div>
 <section><div class=row><h2 data-en="Latency by carrier">三网延迟趋势</h2><small id=plan></small></div><div id=trend></div></section>
-<div class=grid><aside><div class=row><h2 data-en="History">测评历史</h2><small id=count></small><button class=link id=manage onclick="openCleanup()" disabled data-en="Clean up">清理数据</button></div><div id=historyList></div></aside><div id=detail></div></div>
+<div id=detail>
+ <section id=emptyRun class=empty hidden><h2 data-en="Start your first run">开始第一次测评</h2><p data-en="Choose from 14 tests. Results are saved for each run.">可选择 14 个测评项目，结果按次归档。</p><button class=primary onclick="configure(false)" data-en="Choose tests">选择测评项目</button></section>
+ <section id=runPanel hidden><div id=runOverview></div><div id=steps></div></section>
+</div>
 <footer class=muted data-en="Measured from this server to test nodes. Network tests contact third parties.">测量方向为当前服务器到测试节点 · 网络项目会访问第三方服务</footer>
 </main>
+</div>
 <dialog id=cleanup aria-labelledby=cleanupTitle>
 <h2 id=cleanupTitle data-en="Clean up local data">清理本地测评数据</h2>
 <div id=cleanupOptions>
@@ -86,7 +233,6 @@ button.destructive:hover{background:#952819}
 <div id=checks class=checks></div>
 <div id=schedule><label><input type=checkbox id=enable> <span data-en="Daily schedule">启用每日计划</span></label><div class=row style="margin:14px 0"><label data-en="Start ">开始 <input type=time id=start></label><label data-en="End ">结束 <input type=time id=end></label><label><span data-en="Every">每</span> <input type=number min=5 max=240 id=interval> <span data-en="minutes">分钟</span></label></div><p data-en="UTC+8, within one day. Skips if another run is active.">北京时间，同日结束。遇到正在运行的任务自动跳过。</p></div>
 <div class=row><span id=error style="color:#a23a18"></span><button id=submit class=primary onclick="submitPlan()"></button></div></dialog>
-<dialog id=viewer><div class=row><h2 id=fileTitle></h2><div><a id=download data-en="Download original">下载原文件</a> <button onclick="$('viewer').close()" data-en="Close">关闭</button></div></div><pre id=raw></pre></dialog>
 <script>
 const $=id=>document.getElementById(id),namesZH={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
 const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'China Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
@@ -122,12 +268,48 @@ async function savePrefs(){
 const labels={ok:'完成',running:'进行中',partial:'部分完成',skipped:'跳过',waiting:'等待',error:'失败',timeout:'超时',unavailable:'不可用',interrupted:'已中断',canceled:'已取消'}
 const carrier=o=>t(o,({'电信':'Telecom','联通':'Unicom','移动':'Mobile'})[o])
 const ops=['电信','联通','移动'],colors=['#008877','#426bd8','#b76a15']
-let state={Runs:[]},selectedRunID='',editing=false,prev='',blob,request=0
+let state={Runs:[]},selectedRunID='',editing=false,prev='',request=0
+const narrow=matchMedia('(max-width:800px)')
+let collapsed=false
+try{collapsed=localStorage.getItem('goecs.sidebar')==='collapsed'}catch{}
+function updateNavLabels(){
+ const label=$('sidebar').hidden?t('展开侧栏','Open sidebar'):t('收起侧栏','Collapse sidebar')
+ $('toggleNav').title=label
+ $('toggleNav').setAttribute('aria-label',label)
+ $('closeNav').setAttribute('aria-label',t('关闭侧栏','Close sidebar'))
+}
+function setSidebar(open){
+ const modal=open&&narrow.matches
+ $('sidebar').hidden=!open
+ $('workspace').inert=modal
+ $('toggleNav').setAttribute('aria-expanded',String(open))
+ document.body.classList.toggle('drawer',modal)
+ updateNavLabels()
+ if(modal)$('closeNav').focus()
+}
+function toggleNavPanel(){
+ const open=$('sidebar').hidden
+ if(!narrow.matches){
+  collapsed=!open
+  try{localStorage.setItem('goecs.sidebar',open?'expanded':'collapsed')}catch{}
+ }
+ setSidebar(open)
+}
+function hideDrawer(){
+ if(narrow.matches&&!$('sidebar').hidden){
+  setSidebar(false)
+  $('toggleNav').focus({preventScroll:true})
+ }
+}
+function syncLayout(){setSidebar(!narrow.matches&&!collapsed)}
+narrow.addEventListener('change',syncLayout)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDrawer()})
+syncLayout()
 const stamp=r=>new Date(r.Start).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(5,16)
 const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+(t(labels[s],s)||escapeHTML(s))+'</span>'
-async function api(url,body){
- const res=await fetch('/'+url,{method:body?'POST':'GET',headers:{'X-Goecs':'1'},body:JSON.stringify(body)})
+async function api(url,body,signal){
+ const res=await fetch('/'+url,{method:body?'POST':'GET',headers:{'X-Goecs':'1'},body:JSON.stringify(body),signal})
  if(!res.ok)throw Error(await res.text())
  return res.text()
 }
@@ -266,9 +448,19 @@ function trend(){
  runs.forEach((r,i)=>{if(i%Math.ceil(runs.length/6)==0)svg+='<text text-anchor="middle" fill="#607889" font-size="12" y="180" x="'+x(i)+'">'+stamp(r)+'</text>'})
  return '<p>'+ops.map((op,j)=>'<b style="color:'+colors[j]+'">● '+carrier(op)+'</b>').join('　')+'　'+t('各地节点 P50（ms） · 最近 ','Node P50 (ms) · Last ')+runs.length+t(' 次，按测评顺序',' runs in order')+'</p><div class=plot>'+svg+'</svg></div>'
 }
+$('historyList').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-id]')
+ if(!button)return
+ selectedRunID=button.dataset.id
+ hideDrawer()
+ render()
+ $('detail').scrollIntoView({block:'start'})
+})
+let historyHTML=''
 function render(){
  localize()
- $('prefsButton').disabled=false
+ updateNavLabels()
+ for(const action of ['newButton','scheduleButton','prefsButton'])$(action).disabled=false
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  const runs=state.Runs,p=state.Plan
@@ -276,40 +468,154 @@ function render(){
  $('trend').innerHTML=trend()
  $('count').textContent=runs.length+t(' 次',' runs')
  $('manage').disabled=!runs.some(r=>r.Status!=='running')
- const r=runs.find(t=>t.ID===selectedRunID)||runs[0]
+ const r=runs.find(run=>run.ID===selectedRunID)||runs[0]
  selectedRunID=r?.ID||''
- $('historyList').innerHTML=runs.map(run=>'<button class="history '+(run.ID===selectedRunID?'selected':'')+'" onclick="selectedRunID=this.dataset.id;render()" data-id="'+run.ID+'"><div class=row>'+stamp(run)+badge(run.Status)+'</div><small>'+t(run.Source,run.Source==='手动'?'Manual':'Scheduled')+' · '+run.Steps.length+t(' 个项目',' tests')+(run.FilesCleared?t(' · 仅摘要',' · Summary only'):'')+'</small></button>').join('')||'<p>'+t('暂无记录','No runs yet')+'</p>'
- if(!r){$('detail').innerHTML='<section class=empty><h2>'+t('开始第一次测评','Start your first run')+'</h2><p>'+t('可选择 14 个测评项目，结果按次归档。','Choose from 14 tests. Results are saved for each run.')+'</p><button class=primary onclick="configure(false)">'+t('选择测评项目','Choose tests')+'</button></section>';return}
+ const history=runs.map(run=>{
+  const active=run.ID===selectedRunID
+  const source=t(escapeHTML(run.Source),run.Source==='手动'?'Manual':'Scheduled')
+  return '<button class="history '+(active?'selected':'')+'" aria-current="'+active+'" data-id="'+run.ID+'"><div class=row>'+stamp(run)+badge(run.Status)+'</div><small>'+source+' · '+run.Steps.length+t(' 个项目',' tests')+(run.FilesCleared?t(' · 仅摘要',' · Summary only'):'')+'</small></button>'
+ }).join('')||'<p>'+t('暂无记录','No runs yet')+'</p>'
+ if(history!==historyHTML){
+  const restoreFocus=$('historyList').contains(document.activeElement)
+  $('historyList').innerHTML=history
+  historyHTML=history
+  if(restoreFocus)$('historyList').querySelector('.selected')?.focus({preventScroll:true})
+ }
+ $('emptyRun').hidden=!!r
+ $('runPanel').hidden=!r
+ renderSteps(r)
+ if(!r)return
  const n=r.Steps.filter(s=>!['running','waiting','skipped','interrupted','canceled'].includes(s.Status)).length
- let html='<section><div class=row><h2>'+stamp(r)+'　'+badge(r.Status)+'</h2><div>'+n+' / '+r.Steps.length+t(' 项已结束 ',' tests finished ')+(r.Status=='running'?'<button onclick="cancelRun()">'+t('停止','Stop')+'</button>':'')+'</div></div><div class=bar><div style="width:'+100*n/r.Steps.length+'%"></div></div>'
+ let html='<div class=row><h2>'+stamp(r)+'　'+badge(r.Status)+'</h2><div>'+n+' / '+r.Steps.length+t(' 项已结束 ',' tests finished ')+(r.Status=='running'?'<button onclick="cancelRun()">'+t('停止','Stop')+'</button>':'')+'</div></div><div class=bar><div style="width:'+100*n/r.Steps.length+'%"></div></div>'
  html+='<div class=row><p>'+policy(r.Settings)+'</p>'+(r.Status==='running'?'':'<button class="link danger" onclick="openCleanup(selectedRunID)">'+t('删除本次数据','Delete run data')+'</button>')+'</div>'
  if(r.FilesCleared)html+='<p>'+t('本次报告和日志已清理，仅保留测评摘要。','Reports and logs removed. Only the summary remains.')+'</p>'
  if(r.Success)html+='<p>'+t('TCP 目标握手成功率','TCP handshake success')+'　<b>'+r.Success+'</b></p>'
  if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{
  const s=r.Ping[o];return '<div class=card><b style="color:'+colors[i]+'">'+carrier(o)+'</b><div class=big>'+(s?.Count?s.P50+' ms':'—')+'</div><small>P95 '+(s?.Count?s.P95+' ms':'—')+'<br>'+t('有效 ','Valid ')+(s?.Count||0)+t(' · 无读数 ',' · Missing ')+(s?.Missing||0)+'</small></div>'
  }).join('')+'</div><p>'+t('按各运营商的节点延迟计算 P50 和 P95。9999 不计入分位数，无读数不等同于丢包。','P50 and P95 across nodes per carrier exclude 9999. Missing readings do not measure packet loss.')+'</p>'
- html+=r.Steps.map(s=>{
-  let links=''
-  if(!r.FilesCleared){
-   if(['ok','partial','unavailable'].includes(s.Status))links+='<button class=link data-key="'+s.Key+'" onclick="view(this,true)">'+t('查看报告','Report')+'</button>'
-   if(!['waiting','skipped'].includes(s.Status))links+='<button class=link data-key="'+s.Key+'" onclick="view(this,false)">'+t('日志','Log')+'</button>'
-  }
-  return '<div class="line row"><div>'+names[s.Key]+'　'+badge(s.Status)+' <small>'+(s.Seconds?s.Seconds+t(' 秒',' s'):'')+' '+escapeHTML(s.Reason)+'</small></div><div>'+links+'</div></div>'
- }).join('')
- $('detail').innerHTML=html+'</section>'
+ $('runOverview').innerHTML=html
 }
 async function cancelRun(){try{await api('stop?id='+selectedRunID,{});refresh()}catch(e){$('notice').textContent=e.message}}
-async function view(b,json){
- const k=b.dataset.key,file=json?'report.json':'output.log'
- try{
- const data=await api('file?id='+selectedRunID+'&key='+k+'&file='+file)
- $('fileTitle').textContent=names[k]+(json?t(' · 测评报告',' · Report'):t(' · 运行日志',' · Log'))
- $('raw').textContent=(json?JSON.parse(data).text:data)?.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'')||t('暂无输出','No output')
- if(blob)URL.revokeObjectURL(blob)
- blob=URL.createObjectURL(new Blob([data],{type:'text/plain'}))
- $('download').href=blob;$('download').download=selectedRunID+'-'+k+'-'+file
- $('viewer').showModal()
- }catch(e){$('notice').textContent=e.message}
+
+// Retain open panels and their scroll positions across background polls.
+// Bind requests and filenames to the run that created the row.
+const panels=new Map()
+let panelRunID=''
+function renderSteps(run){
+ const runID=run?.ID||''
+ if(panelRunID!==runID){
+  for(const panel of panels.values())panel.dispose()
+  panels.clear()
+  $('steps').replaceChildren()
+  panelRunID=runID
+ }
+ if(!run)return
+ run.Steps.forEach(step=>{
+  const report=!run.FilesCleared&&['ok','partial','unavailable'].includes(step.Status)
+  const log=!run.FilesCleared&&!['waiting','skipped'].includes(step.Status)
+  const key=step.Key
+  let panel=panels.get(key)
+  if(!panel||panel.interactive!==log){
+   panel?.dispose()
+   const next=createPanel(runID,key,log)
+   if(panel)panel.root.replaceWith(next.root)
+   else $('steps').append(next.root)
+   panels.set(key,next)
+   panel=next
+  }
+  panel.update(step,report)
+ })
+}
+function createPanel(runID,key,interactive){
+ const root=document.createElement(interactive?'details':'div')
+ root.className='step'
+ const head=document.createElement(interactive?'summary':'div')
+ head.className='stepHead'
+ root.append(head)
+ let hasReport=false,mode='',objectURL,controller,lastLabel
+ let body,reportButton,logButton,reload,wrap,download,raw
+ if(interactive){
+  body=document.createElement('div')
+  body.className='stepBody'
+  body.innerHTML='<div class="row tools"><div class="cluster modes"><button></button><button></button></div><div class="cluster options"><button></button><button></button><a class="link" hidden><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span></span></a></div></div><pre tabindex="0" dir="ltr"></pre>'
+  root.append(body)
+  const buttons=body.querySelectorAll('button')
+  reportButton=buttons[0]
+  logButton=buttons[1]
+  wrap=buttons[2]
+  reload=buttons[3]
+  download=body.querySelector('a')
+  raw=body.querySelector('pre')
+  reportButton.onclick=()=>load('report')
+  logButton.onclick=()=>load('log')
+  reload.onclick=()=>load(mode)
+  wrap.setAttribute('aria-pressed','false')
+  wrap.onclick=()=>wrap.setAttribute('aria-pressed',String(raw.classList.toggle('wrap')))
+  root.ontoggle=()=>{
+   if(!root.open){dispose();return}
+   const bringIntoView=head.getBoundingClientRect().bottom>window.innerHeight*0.6
+   load(hasReport?'report':'log').then(()=>{
+    if(bringIntoView&&root.open&&root.isConnected&&head.getBoundingClientRect().bottom>window.innerHeight*0.6){
+     root.scrollIntoView({block:'start'})
+    }
+   })
+  }
+ }
+ function update(step,available){
+  const arrow=interactive?'<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>':''
+  const reason=step.Reason?'<small class=reason>'+escapeHTML(step.Reason)+'</small>':''
+  const label=arrow+'<b>'+names[key]+'</b>'+badge(step.Status)+'<small>'+(step.Seconds?step.Seconds+t(' 秒',' s'):'')+'</small>'+reason
+  if(lastLabel!==label){head.innerHTML=label;lastLabel=label}
+  if(!interactive)return
+  hasReport=available
+  reportButton.hidden=!hasReport
+  reportButton.textContent=t('测评报告','Report')
+  logButton.textContent=t('运行日志','Log')
+  wrap.textContent=t('自动换行','Wrap lines')
+  reload.textContent=t('刷新','Refresh')
+  download.querySelector('span').textContent=t('下载原文件','Download original')
+ }
+ function dispose(){
+  controller?.abort()
+  if(objectURL)URL.revokeObjectURL(objectURL)
+  if(!interactive)return
+  download.removeAttribute('href')
+  download.hidden=true
+  raw.textContent=''
+  objectURL=undefined
+ }
+ async function load(next){
+  if(!root.open||!root.isConnected)return
+  dispose()
+  mode=next
+  const isReport=mode==='report'
+  const file=isReport?'report.json':'output.log'
+  reportButton.setAttribute('aria-pressed',String(isReport))
+  logButton.setAttribute('aria-pressed',String(!isReport))
+  raw.classList.remove('error')
+  raw.textContent=t('正在读取…','Loading…')
+  raw.setAttribute('aria-busy','true')
+  controller=new AbortController()
+  const signal=controller.signal
+  try{
+   const query=new URLSearchParams({id:runID,key,file})
+   const data=await api('file?'+query,undefined,signal)
+   if(signal.aborted||!root.open||!root.isConnected)return
+   const text=isReport?JSON.parse(data).text:data
+   raw.textContent=text?.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'')||t('暂无输出','No output')
+   objectURL=URL.createObjectURL(new Blob([data],{type:isReport?'application/json':'text/plain'}))
+   download.href=objectURL
+   download.download=runID+'-'+key+'-'+file
+   download.hidden=false
+  }catch(e){
+   if(signal.aborted)return
+   raw.classList.add('error')
+   raw.textContent=t('暂时无法读取文件，请点击刷新重试。','File unavailable. Select Refresh to retry.')
+  }finally{
+   if(!signal.aborted)raw.setAttribute('aria-busy','false')
+  }
+ }
+ return {root,interactive,update,dispose}
 }
 async function refresh(){
  const ticket=++request
