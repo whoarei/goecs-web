@@ -1,5 +1,7 @@
 # GoECS Web
 
+[需求文档](docs/需求文档.md) · [设计文档](docs/设计文档.md)
+
 单机版测评工作台。通过子进程逐项运行 [GoECS v0.2.44](https://github.com/oneclickvirt/ecs/releases/tag/v0.2.44)，使用中文 JSON 报告。关闭上游报告上传。每项会重新进行初始化，耗时可能比直接运行一次整套 GoECS 更长。
 
 ## 原生安装
