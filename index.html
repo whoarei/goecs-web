@@ -34,7 +34,6 @@ nav{display:grid;gap:5px;padding:12px 0 18px}
 nav button,aside .link{background:none;color:#d5e4eb;border:0}
 nav button{padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
 nav button:hover,aside .link:hover,.history:hover{background:#203d4f;color:white}
-nav button[aria-current=page]{background:#18434b;color:#8debd9}
 nav .new{color:#80ead5}
 .historyTitle{border-top:1px solid #294352;padding:18px 4px 10px;gap:6px}
 .historyTitle h2{font-size:15px}
@@ -42,10 +41,11 @@ nav .new{color:#80ead5}
 .historyTitle .link{font-size:13px;color:#85e3d1;padding:5px 2px}
 #historyList{overflow-y:auto;flex:1 0 130px;scrollbar-width:thin;scrollbar-color:#496374 transparent;padding:2px}
 #historyList p{color:#abc1ce;text-align:center;padding:20px 0}
-.history{width:100%;text-align:left;margin-bottom:6px;background:none;color:#e0edf3;border:1px solid transparent;padding:12px}
+.history{width:100%;text-align:left;margin-bottom:6px;background:none;color:#e0edf3;border:0;padding:13px}
 .history .row{gap:4px;font-variant-numeric:tabular-nums}
 .history small{display:block;margin-top:5px;color:#a8bfca;font-size:12px}
-.history.selected{background:#18434b;border-color:#33736f;color:#f4fffd}
+nav button[aria-current=page],.history.selected{background:#18434b;color:#8debd9}
+.history.selected small{color:inherit}
 .history .pill{font-size:11px;background:#205150;color:#9ff7db}
 .history .warn{background:#503e2f;color:#ffd69d}
 .version{border-top:1px solid #294352;padding:16px 6px;color:#9ec4cf;font-size:12px}
