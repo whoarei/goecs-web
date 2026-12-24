@@ -19,9 +19,9 @@ func ServeAsset(w http.ResponseWriter, r *http.Request) bool {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(index)
-	case "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/history.js":
+	case "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/history.js", "/history-data.js", "/analysis.js":
 		http.ServeFileFS(w, r, assets, "js"+r.URL.Path)
-	case "/app.css", "/schedules.css", "/history.css", "/parameters.css":
+	case "/app.css", "/schedules.css", "/history.css", "/parameters.css", "/analysis.css":
 		http.ServeFileFS(w, r, assets, "css"+r.URL.Path)
 	default:
 		return false

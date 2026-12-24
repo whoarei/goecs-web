@@ -47,6 +47,7 @@ function syncPage(){
  }
  $('dashboardPage').hidden=page!=='dashboard'
  $('historyPage').hidden=page!=='history'
+ $('analysisPage').hidden=page!=='analysis'
  $('aboutPage').hidden=page!=='about'
  $('formArea').hidden=!formPages[page]
  const editing=page==='schedule'&&!!planDraft
@@ -173,6 +174,7 @@ function render(){
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  historyView.render()
+ analysisView.render()
  renderDashboard()
 }
 
@@ -188,4 +190,5 @@ initCleanup()
 initForms()
 initSchedules()
 historyView.init()
+analysisView.init()
 refresh();setInterval(refresh,2000)

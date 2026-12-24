@@ -3,16 +3,14 @@
 const historyView=(()=>{
  let by='date',issues=false,openRow='',expanded=null,visible=[],records=[],pair=null
  let day='',initial=true,compareScroll=0,lastGroups=''
- const sourceLabels=new Map(),limits=new Map()
+ let sourceLabels=new Map()
+ const limits=new Map()
  const esc=value=>escapeHTML(value)
  const icon=key=>'<svg class="icon" aria-hidden="true"><use href="#i-'+key+'"/></svg>'
  const num=n=>n==null?'—':String(n)
- const netValue=(r,op,metric)=>r.Ping?.[op]?.Count?r.Ping[op][metric]:null
+ const {isIssue,isDone,sourceIDs,latency:netValue,tcp}=historyData
  const speedValue=n=>n==null?'—':n.toFixed(2)
  const speedLabel=s=>t('带宽中位数','Median bandwidth')+' · '+t('下载 ','Download ')+speedValue(s.Download)+' Mbps · '+t('上传 ','Upload ')+speedValue(s.Upload)+' Mbps · '+Object.keys(s.Nodes).length+t(' 个节点',' nodes')
- const isIssue=r=>['partial','interrupted','error','timeout','unavailable'].includes(r.Status)
- const sourceIDs=r=>r.Triggers?.length?r.Triggers.map(p=>'plan:'+p.ID):[r.Source==='手动'?'manual':'legacy']
- const isDone=r=>r.Status!=='running'
  const itemCount=n=>n+t(' 项',' tests')
  const duration=steps=>{
   const total=steps.reduce((n,s)=>n+s.Seconds,0)
@@ -22,32 +20,45 @@ const historyView=(()=>{
   const value=preferred??select.value
   const existing=select.options
   if(existing.length!==options.length||options.some(([v,k],i)=>existing[i].value!==v||existing[i].text!==k)){
-   select.replaceChildren(...options.map(([v,k])=>new Option(k,v)))
+   const list=document.createDocumentFragment()
+   for(const [v,k] of options)list.append(new Option(k,v))
+   select.replaceChildren(list)
   }
   if(options.some(([v])=>v===value))select.value=value
  }
  function localDate(){
   return displayClock.time(new Date()).slice(0,10)
  }
- function readRuns(){
-  day=localDate()
-  const current=new Map(state.Plans.map(p=>['plan:'+p.ID,p.Name]))
-  sourceLabels.clear()
-  sourceLabels.set('manual',t('手动测评','Manual'))
-  records=state.Runs.map(r=>{
+ function sourceName(r){
+  if(r.Triggers?.length)return r.Triggers.map(p=>p.Name).join(' + ')
+  return r.Source==='手动'?t('手动测评','Manual'):t('旧版定时测评','Legacy schedule')
+ }
+ function describeRuns(runs,clock,plans,includeManual=false){
+  const current=new Map(plans.map(p=>['plan:'+p.ID,p.Name]))
+  const sources=new Map()
+  if(includeManual)sources.set('manual',t('手动测评','Manual'))
+  const rows=runs.map(r=>{
    const keys=sourceIDs(r)
-   if(keys[0]==='legacy')sourceLabels.set('legacy',t('旧版定时测评','Legacy schedule'))
+   const source=sourceName(r)
+   if(!r.Triggers?.length)sources.set(keys[0],source)
    for(const ref of r.Triggers||[]){
     const id='plan:'+ref.ID
-    if(!sourceLabels.has(id))sourceLabels.set(id,current.get(id)||ref.Name)
+    if(!sources.has(id))sources.set(id,current.get(id)||ref.Name)
    }
-   const stamp=displayClock.time(new Date(r.Start))
-   return {r,keys,date:stamp.slice(0,10),time:stamp.slice(11,16),stamp,source:r.Triggers?.length?r.Triggers.map(p=>p.Name).join(' + '):sourceLabels.get(keys[0])}
+   const stamp=clock.time(new Date(r.Start))
+   return {r,keys,date:stamp.slice(0,10),time:stamp.slice(11,16),stamp,source}
   })
   // If two plans have the same name, keep their filters distinguishable.
   const count=new Map()
-  for(const name of sourceLabels.values())count.set(name,(count.get(name)||0)+1)
-  for(const [id,name] of sourceLabels)if(count.get(name)>1&&id.startsWith('plan:'))sourceLabels.set(id,name+' · '+id.slice(5,11))
+  for(const name of sources.values())count.set(name,(count.get(name)||0)+1)
+  for(const [id,name] of sources)if(count.get(name)>1&&id.startsWith('plan:'))sources.set(id,name+' · '+id.slice(5,11))
+  return {rows,sources}
+ }
+ function readRuns(){
+  day=localDate()
+  const snapshot=describeRuns(state.Runs,displayClock,state.Plans,true)
+  records=snapshot.rows
+  sourceLabels=snapshot.sources
   if(initial&&records.length&&records[0].date<addDays(day,-6))$('historyDays').value='0'
   initial=false
   setOptions($('historySource'),[['all',t('全部来源','All sources')],...sourceLabels])
@@ -77,8 +88,9 @@ const historyView=(()=>{
   $('allHistory').setAttribute('aria-pressed',!issues)
   $('failedHistory').setAttribute('aria-pressed',issues)
   for(const b of groupButtons())b.setAttribute('aria-pressed',b.dataset.group===by)
-  $('compareRuns').disabled=visible.filter(x=>isDone(x.r)).length<2
-  $('manage').disabled=!visible.some(x=>isDone(x.r))
+  const count=visible.filter(x=>isDone(x.r)).length
+  $('compareRuns').disabled=count<2
+  $('manage').disabled=$('exportHistory').disabled=$('analyzeHistory').disabled=!count
   $('historyHead').hidden=!visible.length
   const groups=new Map()
   for(const x of visible){
@@ -145,7 +157,15 @@ const historyView=(()=>{
   const compareLabel=x.keys[0]==='manual'?t('与上次手动测评对比','Compare with previous manual run'):
    x.keys[0]==='legacy'?t('与上次定时测评对比','Compare with previous scheduled run'):t('与上次同计划对比','Compare with previous schedule run')
   const compare=prev?'<button class=link data-action=previous data-base="'+esc(prev.r.ID)+'" data-key="'+id+'">'+icon('compare')+' '+compareLabel+'</button>':''
-  const steps=r.Steps.map((s,i)=>{
+  const note=[x.stamp,displayClock.offset(new Date(r.Start)),itemCount(r.Steps.length),duration(r.Steps),r.Triggers?.length>1?t('合并测评','Merged run'):'',parameters.metricNote(r)].filter(Boolean).join(' · ')
+  return '<div class=historyDetail><div class=row><small>'+note+'</small>'+compare+'</div><div class=historySteps>'+stepSummary(r)+
+   '</div><div class=row><button class=link data-action=report data-key="'+id+'">'+
+   (r.FilesCleared?t('查看摘要','View summary'):!isDone(r)?t('查看进度','View progress'):t('查看报告和日志','View reports and logs'))+icon('arrow')+
+   '</button>'+(isDone(r)?'<button class="link danger" data-action=clean data-key="'+id+'">'+t('删除本次数据','Delete run data')+'</button>':'')+'</div></div>'
+ }
+ // Safe for a read-only file preview. Never bind file IDs to local actions.
+ function stepSummary(r){
+  return r.Steps.map((s,i)=>{
    const metrics=s.Variant?s:r
    let info=esc(s.Reason||'')
    if(!info&&s.Key==='ping'&&metrics.Ping&&s.Params?.['ping-scope']!=='international')info=ops.map(op=>carrier(op)+' '+num(netValue(metrics,op,'P50'))+' / '+num(netValue(metrics,op,'P95'))).join(' · ')+' (P50 / P95 ms)'
@@ -154,11 +174,6 @@ const historyView=(()=>{
    info=[parameters.stepNote(r,s,i),info].filter(Boolean).join('<br>')
    return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?s.Seconds+t(' 秒',' s'):'')+'</small>'+badge(s.Status)+'</div>'
   }).join('')
-  const note=[x.stamp,displayClock.offset(new Date(r.Start)),itemCount(r.Steps.length),duration(r.Steps),r.Triggers?.length>1?t('合并测评','Merged run'):'',parameters.metricNote(r)].filter(Boolean).join(' · ')
-  return '<div class=historyDetail><div class=row><small>'+note+'</small>'+compare+'</div><div class=historySteps>'+steps+
-   '</div><div class=row><button class=link data-action=report data-key="'+id+'">'+
-   (r.FilesCleared?t('查看摘要','View summary'):!isDone(r)?t('查看进度','View progress'):t('查看报告和日志','View reports and logs'))+icon('arrow')+
-   '</button>'+(isDone(r)?'<button class="link danger" data-action=clean data-key="'+id+'">'+t('删除本次数据','Delete run data')+'</button>':'')+'</div></div>'
  }
 
  function showComparison(base,target){
@@ -188,7 +203,6 @@ const historyView=(()=>{
   const max=Math.max(1,...latency.flat())*1.05
   let html='<div class="metricRow metricHeading"><span>'+metric+' (ms)</span><span></span><span class=baseColor>'+t('基准','Base')+'</span><span class=testColor>'+t('对比','Test')+'</span><span>'+t('变化','Change')+'</span></div>'
   html+=latency.map(([v,w],i)=>metricRow(carrier(ops[i]),v,w,'ms',false,max)).join('')
-  const tcp=r=>/^[0-9]+(?:\.[0-9]+)?%$/.test(r.Success)?parseFloat(r.Success):null
   html+=metricRow(t('TCP 成功率','TCP success'),tcp(a.r),tcp(b.r),'%',true,100,2)
   if(a.r.Speed||b.r.Speed){
    const maxMbps=Math.max(1,...[a,b].flatMap(x=>[x.r.Speed?.Download||0,x.r.Speed?.Upload||0]))*1.05
@@ -246,59 +260,79 @@ const historyView=(()=>{
   renderList()
  }
 
- // Use the same sample order on both charts. A missing value breaks the
- // corresponding line. Center a lone reading rather than implying a trend.
- function graph(host,runs,series,unit,caption,empty){
+ // Charts share scales, gap handling and keyboard/pointer inspection. Analysis
+ // can supply a wider plot and labels for hourly buckets instead of run times.
+ function graph(host,runs,series,unit,caption,empty,options={}){
+  const {width=532,height=188,tick=stamp,describe,detail}=options
   const values=series.map(s=>runs.map(s.get))
-  if(!values.some(row=>row.some(v=>v!=null))){
-   host.innerHTML='<p class="empty muted">'+empty+'</p>'
+  const last=runs.findLastIndex((_,i)=>values.some(row=>row[i]!=null))
+  if(last<0){
+   host.innerHTML='<p class="empty muted">'+esc(empty)+'</p>'
    return
   }
-  const max=Math.max(1,...values.flat())
+  let max=1
+  for(const row of values)for(const v of row)if(v!=null&&v>max)max=v
   const unitStep=10**Math.floor(Math.log10(max/4))
   const step=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>4*n*unitStep>=max)
-  const top=step*unitStep*4
-  const x=i=>runs.length===1?268:52+428*i/(runs.length-1)
-  const y=v=>152-134*v/top
-  const fmt=n=>n==null?'—':(unit==='ms'?n:speedValue(n))+' '+unit
-  let svg='<svg class="trendPlot" role=img aria-label="'+esc(caption)+'" viewBox="0 0 532 188">'
+  const top=unit==='%'?100:step*unitStep*4
+  const margin=width<480?40:52,left=margin,right=width-margin,bottom=height-36
+  const x=i=>runs.length===1?width/2:Math.round((left+(right-left)*i/(runs.length-1))*100)/100
+  const y=v=>Math.round((bottom-(bottom-18)*v/top)*100)/100
+  const fmt=n=>n==null?'—':(unit==='Mbps'?speedValue(n):Number(n.toFixed(2)))+(unit==='%'?'':' ')+unit
+  let svg='<svg class="trendPlot" role=slider tabindex="0" aria-label="'+esc(caption)+'" aria-valuemin="1" aria-valuemax="'+runs.length+'" viewBox="0 0 '+width+' '+height+'">'
   for(let i=0;i<=4;i++){
    const v=top*i/4
-   svg+='<path stroke="#e3ebef" d="M52 '+y(v)+'H480"/><text x="43" y="'+(y(v)+4)+'" text-anchor=end>'+Number(v.toFixed(3))+'</text>'
+   svg+='<path stroke="#e3ebef" d="M'+left+' '+y(v)+'H'+right+'"/><text x="'+(left-8)+'" y="'+(y(v)+4)+'" text-anchor=end>'+Number(v.toFixed(3))+'</text>'
   }
   series.forEach(({color,label},j)=>{
    let path='',dots=''
    values[j].forEach((value,i)=>{
     if(value==null)return
-    path+=(i&&values[j][i-1]!=null?'L':'M')+x(i)+' '+y(value)
-    dots+='<circle fill="'+color+'" cx="'+x(i)+'" cy="'+y(value)+'" r="4"><title>'+stamp(runs[i])+' · '+label+' '+fmt(value)+'</title></circle>'
+    const connected=i&&values[j][i-1]!=null
+    path+=(connected?'L':'M')+x(i)+' '+y(value)
+    if(runs.length<=width/9) dots+='<circle fill="'+color+'" cx="'+x(i)+'" cy="'+y(value)+'" r="4"><title>'+esc(tick(runs[i])+' · '+label+' '+fmt(value))+'</title></circle>'
+    else if(!connected&&values[j][i+1]==null)path+='h0.1'
    })
-   svg+='<path fill="none" stroke="'+color+'" stroke-width="2" d="'+path+'"/>'+dots
+   svg+='<path fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="'+path+'"/>'+dots
   })
-  const ticks=runs.length<5?Math.min(2,runs.length):3
-  for(let n=0;n<ticks;n++){
-   const i=ticks===1?0:Math.round(n*(runs.length-1)/(ticks-1))
-   const tx=Math.max(74,Math.min(458,x(i)))
-   svg+='<text x="'+tx+'" y="178" text-anchor="middle">'+stamp(runs[i])+'</text>'
+  const count=Math.min(runs.length,runs.length<5?2:Math.max(2,Math.floor(width/150)))
+  const ticks=options.ticks||Array.from({length:count},(_,i)=>count===1?0:Math.round(i*(runs.length-1)/(count-1)))
+  for(const i of ticks){
+   const tx=options.ticks?x(i):Math.max(52,Math.min(width-52,x(i)))
+   svg+='<text x="'+tx+'" y="'+(height-10)+'" text-anchor="middle">'+esc(tick(runs[i]))+'</text>'
   }
-  svg+='<path class="readoutLine" d="M0 15V153" stroke="#617687" stroke-dasharray="3 3" pointer-events="none" visibility="hidden"/>'
-  const legend=series.map(s=>'<span><i style="background:'+s.color+'"></i>'+s.label+' <b></b></span>').join('')
-  host.innerHTML='<p class=muted>'+esc(caption)+'</p><div class=trendChart>'+svg+'</svg></div><div class=trendLegend>'+legend+'</div><small class=trendTime></small>'
+  svg+='<g class="readoutLine" pointer-events="none" visibility="hidden"><path d="M0 15V'+(bottom+1)+'" stroke="#617687" stroke-dasharray="3 3"/>'+
+   series.map(s=>'<circle fill="'+s.color+'" r="5"/>').join('')+'</g>'
+  const legend=series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.label)+' <b></b></span>').join('')
+  host.innerHTML=(describe?'':'<p class=muted>'+esc(caption)+'</p>')+'<div class=trendChart>'+svg+'</svg></div><div class=trendLegend>'+legend+'</div><small class=trendTime></small>'
   const chart=host.querySelector('svg'),labels=host.querySelectorAll('b'),when=host.querySelector('.trendTime'),line=host.querySelector('.readoutLine')
-  function showAt(i){
-   when.textContent=stamp(runs[i])+' · '+(i===runs.length-1?t('最近一次','Latest'):t('第 '+(i+1)+' 次','Sample '+(i+1)))
-   labels.forEach((b,j)=>b.textContent=fmt(values[j][i]))
+  let current=0
+  function showAt(i,active=true){
+   current=Math.max(0,Math.min(runs.length-1,i))
+   const r=runs[current]
+   line.setAttribute('visibility',active?'visible':'hidden')
+   line.setAttribute('transform','translate('+x(current)+' 0)')
+   when.textContent=describe?describe(r,current):tick(r)+' · '+(current===runs.length-1?t('最近一次','Latest'):t('第 '+(current+1)+' 次','Sample '+(current+1)))
+   labels.forEach((b,j)=>{
+    const v=values[j][current],dot=line.children[j+1]
+    dot.setAttribute('display',v==null?'none':'inline')
+    if(v!=null)dot.setAttribute('cy',y(v))
+    b.textContent=fmt(v)+(detail?detail(r,j):'')
+   })
+   chart.setAttribute('aria-valuenow',current+1)
+   chart.setAttribute('aria-valuetext',[when.textContent,...series.map((s,j)=>s.label+' '+labels[j].textContent)].join(', '))
+   options.onSample?.(r)
   }
-  chart.onpointermove=event=>{
+  chart.onpointermove=chart.onpointerdown=event=>{
    const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(chart.getScreenCTM().inverse())
-   const index=Math.round((point.x-52)/428*(runs.length-1))
-   const i=Math.max(0,Math.min(runs.length-1,index))
-   line.setAttribute('visibility','visible')
-   line.setAttribute('transform','translate('+x(i)+' 0)')
-   showAt(i)
+   showAt(Math.round((point.x-left)/(right-left)*(runs.length-1)))
   }
-  chart.onpointerleave=()=>{line.setAttribute('visibility','hidden');showAt(runs.length-1)}
-  showAt(runs.length-1)
+  chart.onkeydown=e=>{
+   const next={ArrowRight:current+1,ArrowLeft:current-1,Home:0,End:runs.length-1}[e.key]
+   if(next!=null){e.preventDefault();showAt(next)}
+  }
+  if(!describe)chart.onpointerleave=()=>showAt(runs.length-1,false)
+  showAt(describe?last:runs.length-1,!!describe)
  }
  function drawTrends(){
   const ping=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
@@ -324,6 +358,8 @@ const historyView=(()=>{
  function init(){
   $('historyGroups').onclick=onGroupClick
   $('manage').onclick=()=>openCleanup(null,visible.map(x=>x.r))
+  $('exportHistory').onclick=()=>analysisView.exportHistory(visible.map(x=>x.r))
+  $('analyzeHistory').onclick=()=>analysisView.analyze(visible.map(x=>x.r))
   $('allHistory').onclick=()=>{issues=false;regroup()}
   $('failedHistory').onclick=()=>{issues=true;regroup()}
   for(const b of groupButtons())b.onclick=()=>{by=b.dataset.group;regroup()}
@@ -347,5 +383,5 @@ const historyView=(()=>{
   if(page==='history'){readRuns();drawHistory()}
   if(page==='dashboard')drawTrends()
  }
- return {init,render,speedLabel}
+ return {init,render,speedLabel,setOptions,graph,stepSummary,sourceName,describeRuns}
 })()

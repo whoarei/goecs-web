@@ -1,0 +1,126 @@
+#analysisPage,#historyPicker{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;container-type:inline-size}
+#analysisPage button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#analysisPage .icon{width:17px;height:17px}
+#analysisPage .cluster{gap:8px}
+.analysisSource{min-width:min(290px,100%);flex:1}
+.analysisSource .cluster{gap:2px 8px}
+.analysisSource h2{max-width:100%}
+#useSystem{font-size:13px}
+.importHint{display:block;margin-top:8px}
+#importError{color:#ab3428;margin:10px 0 0}
+#importError:empty{display:none}
+#analysisTotals{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--rule);margin-top:16px;padding-top:14px}
+#analysisTotals>div+div{border-left:1px solid var(--rule);padding-left:clamp(14px,3cqw,40px)}
+#analysisTotals small:first-child{display:block}
+#analysisTotals strong{font-weight:630;font-size:25px;letter-spacing:-.5px;line-height:1.45}
+#analysisTotals>div:first-child strong{color:var(--teal)}
+#analysisPage .analysisChart{padding-top:0}
+.analysisControls{border-bottom:1px solid var(--rule)}
+.metricTabs{display:flex;gap:clamp(12px,2.3cqw,32px)}
+.metricTabs button{border:0;padding:0;background:none;border-radius:0;height:58px;color:var(--muted);position:relative;font-size:15px}
+.metricTabs button[aria-pressed=true]{color:var(--teal)}
+.metricTabs button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;border-radius:4px 4px 0 0;background:var(--teal)}
+.metricTabs button:disabled{opacity:.53}
+#analysisPage .historySwitch button{padding:4px 12px;font-size:13px;border:0;border-radius:6px;background:transparent;color:var(--muted)}
+#analysisPage .historySwitch button[aria-pressed=true]{background:white;color:var(--teal);box-shadow:0 1px 4px #0b2e431c}
+#analysisPage .chartOptions{gap:6px;min-height:36px;margin:12px 0 2px}
+.chartOptions select{max-width:100%;padding:5px 9px;font-size:13px}
+#analysisTrend .trendPlot{cursor:crosshair;touch-action:pan-y;max-height:none}
+#analysisTrend .trendLegend{font-size:14px;gap:6px 24px}
+#analysisTrend .trendTime{margin:3px 0 0}
+#sampleDetails summary{margin-top:8px;font-size:13px;color:var(--teal);width:fit-content}
+#sampleDetails summary:hover{text-decoration:underline}
+#sampleStatus{margin-left:8px}
+#analysisPage table{border-collapse:collapse;width:100%;text-align:right;margin:14px 0 8px}
+#analysisPage th,#analysisPage td{padding:9px 8px;border-bottom:1px solid var(--rule)}
+#analysisPage th{font-weight:550}
+#analysisPage thead th{background:#f5f8fa;color:var(--muted);font-size:13px;font-weight:450}
+#analysisPage tr>*:first-child{text-align:left;padding-left:12px}
+#analysisPage tr>*:last-child{padding-right:12px}
+#analysisPage tbody tr:hover{background:#f3faf8}
+#analysisStats tr>*{width:16%}
+#analysisStats tr>*:first-child{width:20%}
+#analysisStats i,#outcomeLegend i{display:inline-block;border-radius:50%;width:8px;height:8px;margin:0 7px 1px 0}
+#outcomeLegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+#analysisOutcomes tr>*:nth-child(2){width:37%;text-align:left}
+.outcomeBar{display:flex;height:10px;overflow:hidden;border-radius:3px}
+#historyPicker{width:min(740px,96vw);padding:22px}
+#historyPicker[open]{display:flex;flex-direction:column;max-height:92dvh}
+#historyPicker p{font-size:13px;margin:6px 0 14px}
+#historyPicker #pickerError{color:#ab3428;margin:8px 0 0}
+#exportRange{display:flex;gap:10px;align-items:center;margin-bottom:10px;font-size:13px}
+#pickRange{padding:5px 10px}
+.pickFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pickFilters label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+.pickFilters select,.pickFilters input{min-width:0;width:100%;padding:7px 8px;color:var(--ink);min-height:37px}
+.pickCommands{font-size:13px;margin:12px 2px 7px}
+.pickCommands label{display:flex;align-items:center;gap:8px}
+#historyPicker input[type=checkbox]{width:16px;height:16px;margin:0}
+#datasetRows{overflow:auto;min-height:78px;max-height:45vh;border:1px solid var(--rule);border-radius:9px;overscroll-behavior:contain}
+#datasetRows label{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:9px 12px}
+#datasetRows label+label{border-top:1px solid #e5edef}
+#datasetRows small{display:block;font-size:12px}
+#datasetRows label:has(:checked){background:#eef9f6}
+#datasetRows label:hover{background:#e2f4ef}
+#datasetRows button{width:100%;padding:10px}
+.pickFooter{margin-top:16px;gap:6px}
+#datasetCount{font-size:14px;color:var(--teal)}
+@container (max-width:760px){
+ #historyPage .historyTop{padding-block:9px;gap:8px}
+ #historyPage .historyTabs button{height:36px}
+ #historyPage .historyTabs button[aria-pressed=true]:after{bottom:-3px}
+ #historyPage .historyTop .cluster:last-child{gap:6px}
+ #historyPage .historyTop .cluster:last-child button{padding:7px 9px;font-size:13px}
+ #analysisPage .analysisOverview .cluster button{font-size:13px;padding:7px 9px}
+ #analysisPage .analysisControls{gap:8px}
+ #analysisPage .metricTabs button{font-size:14px}
+ #analysisPage .historySwitch button{padding:4px 9px}
+ #analysisPage table{font-size:13px}
+ #analysisPage th,#analysisPage td{padding:8px 5px}
+ #analysisPage #analysisOutcomes tr>*:nth-child(2){width:28%}
+}
+@container (max-width:620px){
+ #analysisTotals{grid-template-columns:1fr 1fr;gap:14px 0}
+ #analysisTotals>div:nth-child(3){padding:0;border:none}
+ #analysisTotals strong{font-size:22px}
+ #analysisPage .analysisControls{padding-bottom:8px}
+ #analysisPage .metricTabs{justify-content:space-between;width:100%;gap:7px;border-bottom:1px solid var(--rule)}
+ #analysisPage .metricTabs button{height:46px;font-size:13px}
+ #analysisPage .historySwitch{margin:0}
+ #analysisPage .chartOptions{margin-top:9px}
+ #analysisPage table,#analysisPage thead th{font-size:12px}
+ #analysisPage #analysisStats{overflow-x:auto}
+ #analysisPage tr>*:first-child{padding-left:4px}
+ #analysisPage tr>*:last-child{padding-right:4px}
+ #analysisPage th,#analysisPage td{padding:8px 3px;overflow-wrap:normal}
+ #analysisPage #analysisOutcomes tr>*:nth-child(2){width:21%}
+ #analysisStats i{margin-right:3px}
+ #analysisTrend .trendLegend{font-size:13px;gap:4px 14px}
+ #analysisTrend .trendPlot{font-size:12px}
+ #historyPicker .pickFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+ #datasetRows label{grid-template-columns:16px minmax(0,1fr) auto;gap:2px 9px;padding:9px}
+ #datasetRows label>span:nth-child(3){grid-column:2/-1}
+ #datasetRows .pill{grid-row:1;grid-column:3}
+}
+@container (max-width:520px){
+ #analysisPage #analysisStats tr>*{width:auto;white-space:nowrap}
+ #analysisPage #analysisOutcomes thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #analysisPage #analysisOutcomes tbody{display:grid}
+ #analysisPage #analysisOutcomes tr{display:grid;grid-template-columns:auto auto 1fr;gap:6px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+ #analysisPage #analysisOutcomes tr>*{padding:0;border:0;text-align:left}
+ #analysisPage #analysisOutcomes tr>th{grid-column:1/3;font-size:13px}
+ #analysisPage #analysisOutcomes tr>td:nth-child(2){grid-column:1/-1;width:100%}
+ #analysisPage #analysisOutcomes tr>td:last-child{grid-row:1;grid-column:3;text-align:right}
+ #analysisOutcomes td[data-label]:before{content:attr(data-label) " ";color:var(--muted)}
+ #analysisOutcomes .outcomeBar{height:7px}
+}
+@container (max-width:510px){
+ #historyPage .historyTop .cluster:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ #analysisPage .analysisOverview .cluster{gap:6px}
+ #analysisPage .analysisOverview .cluster button{padding:7px 8px}
+ #analysisPage .analysisOverview .icon{display:none}
+}
+@media(max-width:600px){
+ #historyPicker{padding:14px}
+ #historyPicker .pickFooter button{font-size:13px;padding:7px 10px}
+}

@@ -94,7 +94,7 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
-	for _, path := range []string{"/", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/schedules.css", "/history.js", "/history.css"} {
+	for _, path := range []string{"/", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/analysis.js", "/analysis.css"} {
 		req := httptest.NewRequest("GET", path, nil)
 		resp := httptest.NewRecorder()
 		s.ServeHTTP(resp, req)
@@ -119,6 +119,9 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	}
 	if strings.Count(page, `data-page="history"`) != 1 || strings.Contains(page, "historyList") || strings.Contains(page, "最近测评") {
 		t.Fatal("history must have a single sidebar entry")
+	}
+	if strings.Count(page, `data-page="analysis"`) != 1 {
+		t.Fatal("analysis must have a single sidebar entry")
 	}
 	if strings.Count(page, `data-page="about"`) != 1 {
 		t.Fatal("about must have a single sidebar entry")

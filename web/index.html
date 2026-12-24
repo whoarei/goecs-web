@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/history.css">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/parameters.css">
+<link rel="stylesheet" href="/analysis.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -28,6 +29,8 @@
  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M12 3v18M8 5H5q-2 0-2 2v10q0 2 2 2h3M16 5h3q2 0 2 2v10q0 2-2 2h-3"/></symbol>
  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"/></symbol>
  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 4 6-8"/></symbol>
+ <symbol id="i-analysis" viewBox="0 0 24 24"><path d="M3 20h18M5 16v-6m7 6V4m7 12V7" stroke-width="2.5"/></symbol>
+ <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
 </svg>
 <aside id=sidebar hidden>
  <div class=brand>
@@ -40,6 +43,7 @@
   <button class=new id=newButton data-page="new" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New run">新建测评</span></button>
   <button id=scheduleButton data-page="schedule" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-en="Schedule">定时计划</span></button>
   <button id=historyButton data-page="history" disabled><svg class=icon aria-hidden="true"><use href="#i-history"/></svg><span data-en="History">测评历史</span></button>
+  <button data-page="analysis" disabled><svg class=icon aria-hidden="true"><use href="#i-analysis"/></svg><span data-en="Analysis">测评分析</span></button>
   <button id=prefsButton data-page="settings" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-en="Settings">设置</span></button>
   <button data-page="about" disabled><svg class=icon aria-hidden="true"><use href="#i-info"/></svg><span data-en="About">关于</span></button>
  </nav>
@@ -77,7 +81,9 @@
    </div>
    <div class=cluster>
     <button id=manage disabled data-en="Clean up">清理数据</button>
-    <button class=primary id=compareRuns disabled><svg class=icon aria-hidden=true><use href="#i-compare"/></svg> <span data-en="Compare">对比测评</span></button>
+    <button id=exportHistory disabled><svg class=icon aria-hidden=true><use href="#i-save"/></svg><span data-en="Export history">导出历史</span></button>
+    <button id=compareRuns disabled><svg class=icon aria-hidden=true><use href="#i-compare"/></svg><span data-en="Compare">对比测评</span></button>
+    <button class=primary id=analyzeHistory disabled><svg class=icon aria-hidden=true><use href="#i-analysis"/></svg><span data-en="Analyze">分析数据</span></button>
    </div>
   </div>
   <div class="row historyFilters">
@@ -119,6 +125,59 @@
     <label><span class=testColor data-en="Comparison">对比测评</span><select id=compareTarget></select></label>
    </div>
    <div id=comparisonResult aria-live=polite></div>
+  </section>
+ </div>
+</div>
+<div id=analysisPage hidden>
+ <section class=analysisOverview>
+  <div class=row>
+   <div class=analysisSource>
+    <div class=cluster><h2 id=datasetName></h2><button id=useSystem class=link hidden data-en="Back to system history">返回系统历史</button></div>
+    <small id=analysisRange></small>
+   </div>
+   <div class=cluster>
+    <button id=importHistory><svg class=icon aria-hidden=true><use href="#i-import"/></svg><span data-en="Import JSON">导入 JSON</span></button>
+    <input id=importFile type=file accept=".json,application/json" hidden>
+    <button id=exportAnalysis><svg class=icon aria-hidden=true><use href="#i-save"/></svg><span data-en="Export selection">导出所选</span></button>
+    <button id=chooseRuns class=primary data-en="Select runs">选择记录</button>
+   </div>
+  </div>
+  <small class=importHint data-en="Import a GoECS Web history JSON for analysis in this tab only. It stays in your browser.">可导入 GoECS Web 导出的历史 JSON。文件仅在当前浏览器标签页分析，不会上传。</small>
+  <p id=importError role=alert></p>
+  <div id=analysisTotals></div>
+ </section>
+ <section class=empty id=analysisEmpty hidden><h2></h2><p></p></section>
+ <div id=analysisResults hidden>
+  <section class=analysisChart>
+   <div class="row analysisControls">
+    <div class=metricTabs>
+     <button data-series=ping data-en="Latency">三网延迟</button>
+     <button data-series=speed data-en="Bandwidth">带宽测速</button>
+     <button data-series=tcp data-en="TCP success">TCP 成功率</button>
+     <button data-series=duration data-en="Duration">测评耗时</button>
+    </div>
+    <div class=historySwitch>
+     <button data-period=run aria-pressed=true data-en="By run">逐次</button>
+     <button data-period=hour aria-pressed=false data-en="By hour">按小时</button>
+    </div>
+   </div>
+   <div class="row chartOptions">
+    <small id=analysisNote></small>
+    <select id=analysisMetric><option>P50</option><option>P95</option></select>
+    <select id=analysisNode hidden></select>
+   </div>
+   <div id=analysisTrend></div>
+   <details id=sampleDetails hidden>
+    <summary><span data-en="Run details and parameters">本轮明细与参数</span><span id=sampleStatus></span></summary>
+    <div id=sampleSteps class=historySteps></div>
+   </details>
+   <div id=analysisStats></div>
+   <small id=analysisCaveat></small>
+  </section>
+  <section>
+   <div class=row><h2 data-en="Test outcomes">项目执行情况</h2><div id=outcomeLegend></div></div>
+   <div id=analysisOutcomes></div>
+   <small data-en="Each parameter set counts as a separate test. Skipped tests are excluded from mean duration.">同一项目的不同参数分别计次。平均耗时不含跳过的项目。</small>
   </section>
  </div>
 </div>
@@ -262,6 +321,30 @@
 <footer class=muted data-en="Measured from this server to test nodes. Network tests contact third parties.">测量方向为当前服务器到测试节点 · 网络项目会访问第三方服务</footer>
 </main>
 </div>
+<dialog id=historyPicker aria-labelledby=pickerTitle>
+ <div class=row><h2 id=pickerTitle></h2><small id=pickerZone></small></div>
+ <p id=pickerScope></p>
+ <label id=exportRange hidden><span data-en="Export range">导出范围</span><select id=pickRange></select></label>
+ <div class=pickFilters>
+  <label><span data-en="Start date">开始日期</span><input id=pickFrom type=date></label>
+  <label><span data-en="End date">结束日期</span><input id=pickUntil type=date></label>
+  <label><span data-en="Source">测评来源</span><select id=pickSource></select></label>
+  <label><span data-en="Test">测评项目</span><select id=pickItem></select></label>
+ </div>
+ <div class="row pickCommands">
+  <label><input type=checkbox id=pickAll><span data-en="Select all matches">全选匹配记录</span></label>
+  <button class=link id=resetPick data-en="Reset filters">重置筛选</button>
+ </div>
+ <div id=datasetRows></div>
+ <p id=pickerError role=alert hidden></p>
+ <div class="row pickFooter">
+  <strong id=datasetCount role=status></strong>
+  <div class=cluster>
+   <button id=cancelPick data-en="Cancel">取消</button>
+   <button class=primary id=applyPick></button>
+  </div>
+ </div>
+</dialog>
 <dialog id=cleanup aria-labelledby=cleanupTitle>
 <h2 id=cleanupTitle data-en="Clean up local data">清理本地测评数据</h2>
 <div id=cleanupOptions>
@@ -315,7 +398,9 @@
  </section>
 </template>
 <script src="/schedules.js"></script>
+<script src="/history-data.js"></script>
 <script src="/history.js"></script>
+<script src="/analysis.js"></script>
 <script src="/cleanup.js"></script>
 <script src="/parameters.js"></script>
 <script src="/forms.js"></script>
