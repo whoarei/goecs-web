@@ -1,19 +1,7 @@
-const $=id=>document.getElementById(id),namesZH={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
-const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
-let names=namesZH
-const t=(zh,en)=>state.Settings?.Language==='en'?en:zh
-function localize(){
- names=t(namesZH,namesEN)
- document.documentElement.lang=t('zh-CN','en')
- for(const el of document.querySelectorAll('[data-en]')){
-  const node=[...el.childNodes].find(n=>n.nodeType===3&&n.textContent.trim())
-  if(!node)continue
-  el.dataset.zh??=node.textContent
-  node.textContent=t(el.dataset.zh,el.dataset.en)
- }
-}
+const $=id=>document.getElementById(id)
+let names={},statuses={},carriers={},reasons={}
 function policy(s){
- return (s.Language==='en'?'English':'简体中文')+' · '+(s.Upload?t('已允许上传报告','Report uploads enabled'):t('不上传报告','Report uploads off'))
+ return (s.Language==='en'?t('settings.reportEn'):t('settings.reportZh'))+' · '+(s.Upload?t('settings.uploadOn'):t('settings.uploadOff'))
 }
 // The URL identifies the right-hand page. The dashboard stays mounted so
 // switching to a form does not discard expanded reports.
@@ -59,18 +47,30 @@ function syncPage(){
 for(const button of navButtons)button.onclick=()=>navigate(button.dataset.page)
 history.scrollRestoration='manual'
 window.addEventListener('popstate',()=>navigate(currentRoute(),{push:false}))
-const labels={ok:'完成',running:'进行中',partial:'部分完成',skipped:'跳过',waiting:'等待',error:'失败',timeout:'超时',unavailable:'不可用',interrupted:'已中断',canceled:'已取消'}
-const carrier=o=>t(o,({'电信':'Telecom','联通':'Unicom','移动':'Mobile'})[o])
+const statusLabel=status=>Object.hasOwn(statuses,status)?statuses[status]:status
+const carrier=o=>carriers[o]
+// Older state and exported files used Chinese messages. Unknown reasons
+// belong to the engine or OS and are shown verbatim as escaped text.
+const legacyReasons=new Map([['超过 15 分钟','step_timeout'],['未生成有效 JSON 报告','invalid_report'],['未找到对应测评结果','missing_result']])
+function stepReason(reason){
+ const key=legacyReasons.get(reason)||reason
+ return Object.hasOwn(reasons,key)?reasons[key]:reason||''
+}
+function apiError(e){
+ const code=e.message.trim()
+ const errors=t('error',{returnObjects:true})
+ return Object.hasOwn(errors,code)?errors[code]:errors.request
+}
 const ops=['电信','联通','移动'],colors=['#008877','#426bd8','#b76a15']
 let state={Runs:[]},selectedRunID='',prev='',request=0
 const narrow=matchMedia('(max-width:800px)')
 let collapsed=false
 try{collapsed=localStorage.getItem('goecs.sidebar')==='collapsed'}catch{}
 function updateNavLabels(){
- const label=$('sidebar').hidden?t('展开侧栏','Open sidebar'):t('收起侧栏','Collapse sidebar')
+ const label=$('sidebar').hidden?t('nav.open'):t('nav.collapse')
  $('toggleNav').title=label
  $('toggleNav').setAttribute('aria-label',label)
- $('closeNav').setAttribute('aria-label',t('关闭侧栏','Close sidebar'))
+ $('closeNav').setAttribute('aria-label',t('nav.close'))
 }
 function setSidebar(open){
  const modal=open&&narrow.matches
@@ -98,7 +98,6 @@ function hideDrawer(){
 function syncLayout(){setSidebar(!narrow.matches&&!collapsed)}
 narrow.addEventListener('change',syncLayout)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDrawer()})
-syncLayout()
 const defaultZone='Asia/Shanghai'
 const deviceZone=Intl.DateTimeFormat().resolvedOptions().timeZone
 const commonZones=[defaultZone,'UTC','Asia/Hong_Kong','Asia/Tokyo','Asia/Singapore','Asia/Seoul','Asia/Kolkata','Europe/London','Europe/Berlin','America/New_York','America/Los_Angeles','Australia/Sydney']
@@ -123,14 +122,14 @@ function clockFor(zone){
 let displayClock=clockFor(defaultZone)
 const stamp=r=>displayClock.time(new Date(r.Start)).slice(5,16)
 function zoneLabel(zone){
- return zone===defaultZone?t('北京时间 · Asia/Shanghai','Beijing · Asia/Shanghai'):zone
+ return zone===defaultZone?t('settings.beijing'):zone
 }
 function syncZones(){
  const zone=state.Settings.TimeZone||defaultZone
  displayClock=clockFor(zone)
  zoneOptions.add(zone)
  const select=$('settingsZone'),value=select.value
- if(select.options.length!==zoneOptions.size||lastSaved.language!==state.Settings.Language){
+ if(select.options.length!==zoneOptions.size||lastSaved.language!==ui.language){
   select.replaceChildren(...Array.from(zoneOptions,name=>new Option(zoneLabel(name),name)))
  }
  select.value=dirty.has('settings')&&value&&value!==lastSaved.zone?value:zone
@@ -151,15 +150,15 @@ function updateZoneClock(){
   return
  }
  const form=formPages.settings,zone=$('settingsZone').value,clock=clockFor(zone)
- const live=clock.zone===zone?t('当前时间','Current time'):t('浏览器不支持此时区，显示 UTC','Time zone unsupported by browser. Showing UTC')
+ const live=clock.zone===zone?t('settings.current'):t('settings.unsupported')
  form.querySelector('.zonePreview').textContent=live+' · '+clock.time(now)+' · '+clock.offset(now)
  const warning=form.querySelector('.zoneChanged')
  warning.hidden=zone===lastSaved.zone
- warning.textContent=t('保存后所有计划、历史和图表都将从 '+lastSaved.zone+' 切换至 '+zone+'，各计划钟点不变。','Saving switches from '+lastSaved.zone+' to '+zone+' for all schedules, history and charts. Scheduled hours stay unchanged.')
+ warning.textContent=t('settings.change',{from:lastSaved.zone,to:zone})
 }
 setInterval(updateZoneClock,1000)
 const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+(t(labels[s],s)||escapeHTML(s))+'</span>'
+const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+escapeHTML(statusLabel(s))+'</span>'
 async function api(url,body,signal){
  const res=await fetch('/'+url,{method:body?'POST':'GET',headers:{'X-Goecs':'1'},body:JSON.stringify(body),signal})
  if(!res.ok)throw Error(await res.text())
@@ -167,7 +166,14 @@ async function api(url,body,signal){
 }
 
 function render(){
- localize()
+ if(lastSaved.language!==ui.language){
+  names=Object.fromEntries(presets.all.map(k=>[k,t('test.'+k)]))
+  statuses=t('status',{returnObjects:true})
+  reasons=t('reason',{returnObjects:true})
+  carriers={'电信':t('carrier.telecom'),'联通':t('carrier.unicom'),'移动':t('carrier.mobile')}
+  parameters.localize()
+  if(!$('planQuestion').hidden)askPlan($('planQuestion').dataset.remove==='true',false)
+ }
  updateNavLabels()
  syncPage()
  syncForms()
@@ -181,14 +187,23 @@ function render(){
 async function refresh(){
  const ticket=++request
  try{let data=await api('state');if(ticket!=request)return
- $('notice').textContent=''
+ ui.message($('notice'))
  if(data!==prev){state=JSON.parse(data);state.Runs??=[];render();prev=data}
- }catch(e){$('notice').textContent=t('读取失败 ','Could not load ')+e.message}
+ }catch(e){ui.message($('notice'),()=>t('error.load'))}
 }
 
-initCleanup()
-initForms()
-initSchedules()
-historyView.init()
-analysisView.init()
-refresh();setInterval(refresh,2000)
+async function start(){
+ initForms()
+ try{await ui.init()}catch{
+  $('languageError').textContent='GoECS Web · Language files unavailable. Reload to retry.'
+  return
+ }
+ syncLayout()
+ initCleanup()
+ initSchedules()
+ historyView.init()
+ analysisView.init()
+ refresh()
+ setInterval(refresh,2000)
+}
+start()

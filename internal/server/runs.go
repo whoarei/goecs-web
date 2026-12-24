@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"strconv"
 	"time"
@@ -11,10 +11,12 @@ import (
 	"goecs-web/internal/schedule"
 )
 
+var errRunInProgress = errors.New("run_in_progress")
+
 // The caller holds mu. Save the new run before handing it to the worker.
 func (s *server) launch(items []engine.Test, source string, triggers ...schedule.Ref) error {
 	if s.stop != nil || s.ctx.Err() != nil {
-		return fmt.Errorf("已有任务正在执行")
+		return errRunInProgress
 	}
 	now := time.Now()
 	r := &Run{

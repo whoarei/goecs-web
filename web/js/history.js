@@ -10,11 +10,11 @@ const historyView=(()=>{
  const num=n=>n==null?'—':String(n)
  const {isIssue,isDone,sourceIDs,latency:netValue,tcp}=historyData
  const speedValue=n=>n==null?'—':n.toFixed(2)
- const speedLabel=s=>t('带宽中位数','Median bandwidth')+' · '+t('下载 ','Download ')+speedValue(s.Download)+' Mbps · '+t('上传 ','Upload ')+speedValue(s.Upload)+' Mbps · '+Object.keys(s.Nodes).length+t(' 个节点',' nodes')
- const itemCount=n=>n+t(' 项',' tests')
+ const speedLabel=s=>t('metric.median')+' · '+t('metric.download')+' '+speedValue(s.Download)+' Mbps · '+t('metric.upload')+' '+speedValue(s.Upload)+' Mbps · '+t('count.nodes',{count:Object.keys(s.Nodes).length})
+ const itemCount=n=>t('count.tests',{count:n})
  const duration=steps=>{
   const total=steps.reduce((n,s)=>n+s.Seconds,0)
-  return total?(total>=60?Math.floor(total/60)+t(' 分 ',' min '):'')+(total%60?total%60+t(' 秒',' s'):''):''
+  return [total>=60?t('time.minutes',{value:Math.floor(total/60)}):'',total%60?t('time.seconds',{value:total%60}):''].filter(Boolean).join(' ')
  }
  function setOptions(select,options,preferred){
   const value=preferred??select.value
@@ -31,12 +31,12 @@ const historyView=(()=>{
  }
  function sourceName(r){
   if(r.Triggers?.length)return r.Triggers.map(p=>p.Name).join(' + ')
-  return r.Source==='手动'?t('手动测评','Manual'):t('旧版定时测评','Legacy schedule')
+  return r.Source==='手动'?t('history.manual'):t('history.legacy')
  }
  function describeRuns(runs,clock,plans,includeManual=false){
   const current=new Map(plans.map(p=>['plan:'+p.ID,p.Name]))
   const sources=new Map()
-  if(includeManual)sources.set('manual',t('手动测评','Manual'))
+  if(includeManual)sources.set('manual',t('history.manual'))
   const rows=runs.map(r=>{
    const keys=sourceIDs(r)
    const source=sourceName(r)
@@ -61,20 +61,20 @@ const historyView=(()=>{
   sourceLabels=snapshot.sources
   if(initial&&records.length&&records[0].date<addDays(day,-6))$('historyDays').value='0'
   initial=false
-  setOptions($('historySource'),[['all',t('全部来源','All sources')],...sourceLabels])
-  setOptions($('historyItem'),[['all',t('全部项目','All tests')],...Object.entries(names)])
+  setOptions($('historySource'),[['all',t('history.allSources')],...sourceLabels])
+  setOptions($('historyItem'),[['all',t('history.allTests')],...Object.entries(names)])
   $('historyZone').textContent=zoneLabel(displayClock.zone)+' · '+displayClock.offset(new Date())
   for(const [id,label] of [
-   ['historyDays',t('日期范围','Date range')],['historySource',t('计划或来源','Source or schedule')],
-   ['historyItem',t('测评项目','Test')],['historyMetric',t('延迟分位数','Latency percentile')],
-   ['swapRuns',t('交换基准和对比测评','Swap runs')]
+   ['historyDays',t('history.range')],['historySource',t('history.sourceFilter')],
+   ['historyItem',t('common.test')],['historyMetric',t('metric.percentile')],
+   ['swapRuns',t('compare.swap')]
   ])$(id).setAttribute('aria-label',label)
  }
 
  function groupTitle(key){
   if(by==='source')return sourceLabels.get(key)
   const date=new Date(key+'T00:00:00Z')
-  return date.toLocaleDateString(t('zh-CN','en-GB'),{year:'numeric',month:'short',day:'numeric',weekday:'short',timeZone:'UTC'})
+  return date.toLocaleDateString(ui.language,{year:'numeric',month:'short',day:'numeric',weekday:'short',timeZone:'UTC'})
  }
  function renderList(){
   const days=Number($('historyDays').value),source=$('historySource').value,item=$('historyItem').value
@@ -103,17 +103,17 @@ const historyView=(()=>{
   if(!expanded)expanded=new Set([...groups.keys()].slice(0,visible.length<=5?groups.size:1))
   const makeGroup=([key,rows])=>{
    const opened=expanded.has(key),faults=rows.filter(x=>isIssue(x.r)).length
-   const label=rows.length+t(' 次',' runs')+(faults?' · '+faults+t(' 次异常',' issues'):'')
+   const label=t('count.runs',{count:rows.length})+(faults?' · '+t('count.issues',{count:faults}):'')
    let html='<button class=runGroup data-action=fold data-key="'+esc(key)+'" aria-expanded="'+opened+'">'+icon('arrow')+
     '<b>'+esc(groupTitle(key))+'</b><small>'+label+'</small></button>'
    if(opened){
     const limit=limits.get(key)||50
     html+=rows.slice(0,limit).map(x=>runRow(x,key)).join('')
-    if(rows.length>limit)html+='<button class="link loadRuns" data-action=more data-key="'+esc(key)+'">'+t('显示更多，还剩 '+(rows.length-limit)+' 次','Show more · '+(rows.length-limit)+' left')+'</button>'
+    if(rows.length>limit)html+='<button class="link loadRuns" data-action=more data-key="'+esc(key)+'">'+t('history.more',{count:rows.length-limit})+'</button>'
    }
    return html
   }
-  const empty=!records.length?t('暂无测评历史','No runs yet'):issues?t('当前范围没有异常记录','No issues for this selection'):t('没有符合筛选条件的记录','No matching runs')
+  const empty=!records.length?t('history.empty'):issues?t('history.noIssues'):t('history.noMatches')
   const html=[...groups].map(makeGroup).join('')||'<div class="empty muted">'+empty+'</div>'
   const panel=$('historyGroups')
   if(lastGroups!==html){
@@ -123,8 +123,8 @@ const historyView=(()=>{
    if(focused)[...panel.querySelectorAll('button')].find(b=>b.dataset.action===focused.dataset.action&&b.dataset.key===focused.dataset.key)?.focus({preventScroll:true})
   }
   const merged=by==='source'&&source==='all'&&visible.some(x=>x.keys.length>1)
-  $('historySummary').textContent=t('共 '+visible.length+' 次测评',visible.length+' runs')+
-   (merged?t(' · 合并测评在各来源下展示，总数只计一次。',' · Merged runs appear under each schedule but count once.'):'')
+  $('historySummary').textContent=t('history.total',{count:visible.length})+
+   (merged?' · '+t('history.mergeHint'):'')
  }
 
  function runRow(x,group){
@@ -135,8 +135,8 @@ const historyView=(()=>{
   const info=r.Speed?'↓ '+speedValue(r.Speed.Download)+' / ↑ '+speedValue(r.Speed.Upload)+' Mbps':sub.join(' · ')
   const dateLabel=by==='source'?'<small>'+date.replaceAll('-','/')+'</small>':''
   let status=badge(r.Status)
-  if(firstFailure)status+='<small class=issueNote>'+names[firstFailure.Key]+' '+t(labels[firstFailure.Status],firstFailure.Status)+'</small>'
-  if(r.FilesCleared)status+='<small>'+t('仅摘要','Summary only')+'</small>'
+  if(firstFailure)status+='<small class=issueNote>'+names[firstFailure.Key]+' '+esc(statusLabel(firstFailure.Status))+'</small>'
+  if(r.FilesCleared)status+='<small>'+t('history.summaryOnly')+'</small>'
   const values=ops.map(op=>num(netValue(r,op,$('historyMetric').value)))
   const ms=values.map((v,i)=>'<span><span class=netLabel>'+carrier(ops[i])+' </span>'+v+'</span>').join('')
   const html='<button class="runGrid runRow" data-action=expand aria-expanded="'+opened+'" data-key="'+esc(key)+'">'+
@@ -154,25 +154,25 @@ const historyView=(()=>{
  function runDetail(x,group){
   const {r}=x,id=esc(r.ID)
   const prev=isDone(r)&&previous(x,group)
-  const compareLabel=x.keys[0]==='manual'?t('与上次手动测评对比','Compare with previous manual run'):
-   x.keys[0]==='legacy'?t('与上次定时测评对比','Compare with previous scheduled run'):t('与上次同计划对比','Compare with previous schedule run')
+  const compareLabel=x.keys[0]==='manual'?t('history.previousManual'):
+   x.keys[0]==='legacy'?t('history.previousScheduled'):t('history.previousPlan')
   const compare=prev?'<button class=link data-action=previous data-base="'+esc(prev.r.ID)+'" data-key="'+id+'">'+icon('compare')+' '+compareLabel+'</button>':''
-  const note=[x.stamp,displayClock.offset(new Date(r.Start)),itemCount(r.Steps.length),duration(r.Steps),r.Triggers?.length>1?t('合并测评','Merged run'):'',parameters.metricNote(r)].filter(Boolean).join(' · ')
+  const note=[x.stamp,displayClock.offset(new Date(r.Start)),itemCount(r.Steps.length),duration(r.Steps),r.Triggers?.length>1?t('history.merged'):'',parameters.metricNote(r)].filter(Boolean).join(' · ')
   return '<div class=historyDetail><div class=row><small>'+note+'</small>'+compare+'</div><div class=historySteps>'+stepSummary(r)+
    '</div><div class=row><button class=link data-action=report data-key="'+id+'">'+
-   (r.FilesCleared?t('查看摘要','View summary'):!isDone(r)?t('查看进度','View progress'):t('查看报告和日志','View reports and logs'))+icon('arrow')+
-   '</button>'+(isDone(r)?'<button class="link danger" data-action=clean data-key="'+id+'">'+t('删除本次数据','Delete run data')+'</button>':'')+'</div></div>'
+   (r.FilesCleared?t('history.viewSummary'):!isDone(r)?t('history.viewProgress'):t('history.viewReport'))+icon('arrow')+
+   '</button>'+(isDone(r)?'<button class="link danger" data-action=clean data-key="'+id+'">'+t('board.delete')+'</button>':'')+'</div></div>'
  }
  // Safe for a read-only file preview. Never bind file IDs to local actions.
  function stepSummary(r){
   return r.Steps.map((s,i)=>{
    const metrics=s.Variant?s:r
-   let info=esc(s.Reason||'')
+   let info=esc(stepReason(s.Reason))
    if(!info&&s.Key==='ping'&&metrics.Ping&&s.Params?.['ping-scope']!=='international')info=ops.map(op=>carrier(op)+' '+num(netValue(metrics,op,'P50'))+' / '+num(netValue(metrics,op,'P95'))).join(' · ')+' (P50 / P95 ms)'
    if(!info&&s.Key==='speed'&&metrics.Speed)info=speedLabel(metrics.Speed)
-   if(!info&&s.Key==='tcp'&&metrics.Success)info=t('握手成功率 ','Handshake success ')+esc(metrics.Success)
+   if(!info&&s.Key==='tcp'&&metrics.Success)info=t('metric.handshake')+' '+esc(metrics.Success)
    info=[parameters.stepNote(r,s,i),info].filter(Boolean).join('<br>')
-   return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?s.Seconds+t(' 秒',' s'):'')+'</small>'+badge(s.Status)+'</div>'
+   return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?t('time.seconds',{value:s.Seconds}):'')+'</small>'+badge(s.Status)+'</div>'
   }).join('')
  }
 
@@ -186,7 +186,7 @@ const historyView=(()=>{
  function metricRow(label,a,b,unit,betterHigher,max,precision=0){
   const format=v=>v==null?'—':v.toFixed(precision)+(unit==='%'?'%':'')
   const delta=a==null||b==null?null:Number((b-a).toFixed(Math.max(precision,2)))
-  const change=delta==null?'—':delta===0?t('持平','Same'):(delta>0?'+':'−')+Math.abs(delta)+(unit==='%'?t(' 个百分点',' pp'):' '+unit)
+  const change=delta==null?'—':delta===0?t('compare.same'):(delta>0?'+':'−')+(unit==='%'?t('compare.points',{value:Math.abs(delta)}):Math.abs(delta)+' '+unit)
   const cls=!delta?'muted':(delta>0)===betterHigher?'improved':'declined'
   const bars=[a,b].map(v=>'<i style="width:'+((v??0)*100/max)+'%"></i>').join('')
   return '<div class=metricRow><span>'+label+'</span><div class=metricBars aria-hidden=true>'+bars+'</div><span>'+format(a)+'</span><b>'+format(b)+'</b><b class="'+cls+'">'+change+'</b></div>'
@@ -201,23 +201,23 @@ const historyView=(()=>{
   }
   const latency=ops.map(op=>[netValue(a.r,op,metric),netValue(b.r,op,metric)])
   const max=Math.max(1,...latency.flat())*1.05
-  let html='<div class="metricRow metricHeading"><span>'+metric+' (ms)</span><span></span><span class=baseColor>'+t('基准','Base')+'</span><span class=testColor>'+t('对比','Test')+'</span><span>'+t('变化','Change')+'</span></div>'
+  let html='<div class="metricRow metricHeading"><span>'+metric+' (ms)</span><span></span><span class=baseColor>'+t('compare.base')+'</span><span class=testColor>'+t('compare.test')+'</span><span>'+t('compare.change')+'</span></div>'
   html+=latency.map(([v,w],i)=>metricRow(carrier(ops[i]),v,w,'ms',false,max)).join('')
-  html+=metricRow(t('TCP 成功率','TCP success'),tcp(a.r),tcp(b.r),'%',true,100,2)
+  html+=metricRow(t('metric.tcp'),tcp(a.r),tcp(b.r),'%',true,100,2)
   if(a.r.Speed||b.r.Speed){
    const maxMbps=Math.max(1,...[a,b].flatMap(x=>[x.r.Speed?.Download||0,x.r.Speed?.Upload||0]))*1.05
    for(const field of ['Download','Upload']){
-    html+=metricRow(t(field==='Download'?'下载':'上传',field)+' (Mbps)',a.r.Speed?.[field],b.r.Speed?.[field],'Mbps',true,maxMbps,2)
+    html+=metricRow((field==='Download'?t('metric.download'):t('metric.upload'))+' (Mbps)',a.r.Speed?.[field],b.r.Speed?.[field],'Mbps',true,maxMbps,2)
    }
   }
   const changes=latency.map(([v,w],i)=>v==null||w==null?null:{op:carrier(ops[i]),v,w,d:Math.abs(v-w)}).filter(Boolean).sort((x,y)=>y.d-x.d)
   const peak=changes[0]
-  let note=peak?.d?t(peak.op+'延迟变化最大，'+metric+' 从 '+peak.v+' ms '+(peak.w>peak.v?'升至 ':'降至 ')+peak.w+' ms。',peak.op+' had the largest change in '+metric+', from '+peak.v+' to '+peak.w+' ms. '):''
-  if(a.r.Speed||b.r.Speed)note+=t('带宽使用各轮有效节点中位数。','Bandwidth uses each run’s node medians. ')
-  note+=t('缺失值不参与比较。节点不同会影响可比性。','Missing readings are excluded. Node selection may differ.')
+  let note=peak?.d?t('compare.largest',{carrier:peak.op,metric,before:peak.v,after:peak.w}):''
+  if(a.r.Speed||b.r.Speed)note+=' '+t('compare.bandwidth')
+  note+=' '+t('compare.missing')
   note+=' '+(parameters.metricNote(a.r)||parameters.metricNote(b.r))
-  html+='<p class=compareNote>'+note+'</p><h3>'+t('项目结果','Test results')+'</h3>'
-  html+='<div class="compareStep muted"><span>'+t('测评项目','Test')+'</span><span>'+a.stamp+'</span><span>'+b.stamp+'</span></div>'
+  html+='<p class=compareNote>'+note+'</p><h3>'+t('compare.results')+'</h3>'
+  html+='<div class="compareStep muted"><span>'+t('common.test')+'</span><span>'+a.stamp+'</span><span>'+b.stamp+'</span></div>'
   const byParams=r=>new Map(r.Steps.map(s=>[parameters.signature(s.Key,s.Params),s]))
   const left=byParams(a.r),right=byParams(b.r)
   const stateFor=s=>s?badge(s.Status):'<span>—</span>'
@@ -312,7 +312,7 @@ const historyView=(()=>{
    const r=runs[current]
    line.setAttribute('visibility',active?'visible':'hidden')
    line.setAttribute('transform','translate('+x(current)+' 0)')
-   when.textContent=describe?describe(r,current):tick(r)+' · '+(current===runs.length-1?t('最近一次','Latest'):t('第 '+(current+1)+' 次','Sample '+(current+1)))
+   when.textContent=describe?describe(r,current):tick(r)+' · '+(current===runs.length-1?t('metric.latest'):t('metric.sample',{count:current+1}))
    labels.forEach((b,j)=>{
     const v=values[j][current],dot=line.children[j+1]
     dot.setAttribute('display',v==null?'none':'inline')
@@ -332,27 +332,28 @@ const historyView=(()=>{
    if(next!=null){e.preventDefault();showAt(next)}
   }
   if(!describe)chart.onpointerleave=()=>showAt(runs.length-1,false)
-  showAt(describe?last:runs.length-1,!!describe)
+  const initial=Number.isInteger(options.selectedPoint)?options.selectedPoint:last
+  showAt(describe?initial:runs.length-1,!!describe)
  }
  function drawTrends(){
   const ping=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
   graph($('trend'),ping,ops.map((op,i)=>({label:carrier(op),color:colors[i],get:r=>netValue(r,op,'P50')})),'ms',
-   t('各运营商节点延迟 P50 · 最近 '+ping.length+' 次 Ping','Carrier latency P50 · Last '+ping.length+' Ping runs'),
-   t('暂无国内 Ping 样本。可在「三网 Ping」中选择国内节点。','No China Ping data yet. Select China under Ping targets.'))
+   t('metric.pingTrend',{count:ping.length}),
+   t('metric.noPing'))
   const runs=state.Runs.filter(r=>r.Speed||r.Steps.some(s=>s.Key==='speed'&&['ok','partial','error','timeout','unavailable'].includes(s.Status))).slice(0,36).reverse()
   const nodes=[...new Set(runs.flatMap(r=>Object.keys(r.Speed?.Nodes||{})))].sort()
   const select=$('speedNode')
   select.hidden=!nodes.length
-  select.setAttribute('aria-label',t('测速节点','Speed test node'))
-  setOptions(select,[['',t('全部节点中位数','Median across nodes')],...nodes.map(name=>[name,name])])
+  select.setAttribute('aria-label',t('metric.node'))
+  setOptions(select,[['',t('metric.allNodes')],...nodes.map(name=>[name,name])])
   const point=r=>select.value?r.Speed?.Nodes[select.value]:r.Speed
   const series=[
-   {label:t('下载','Download'),color:colors[0],get:r=>point(r)?.Download},
-   {label:t('上传','Upload'),color:colors[1],get:r=>point(r)?.Upload}
+   {label:t('metric.download'),color:colors[0],get:r=>point(r)?.Download},
+   {label:t('metric.upload'),color:colors[1],get:r=>point(r)?.Upload}
   ]
   graph($('speedTrend'),runs,series,'Mbps',
-   (select.value||t('每次取有效节点中位数','Median of valid nodes per run'))+t(' · 最近 '+runs.length+' 次测速',' · Last '+runs.length+' speed tests'),
-   t('暂无带宽数据。新建测评时可选择「带宽测速」。','No bandwidth readings. Select Bandwidth for a new run.'))
+   (select.value||t('metric.perRun'))+' · '+t('metric.speedTrend',{count:runs.length}),
+   t('metric.noSpeed'))
  }
 
  function init(){

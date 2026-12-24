@@ -66,7 +66,7 @@ func (r Runner) run(parent context.Context, dir, key string) (status, reason, su
 		return "canceled", "", ""
 	}
 	if ctx.Err() != nil {
-		return "timeout", "超过 15 分钟", ""
+		return "timeout", "step_timeout", ""
 	}
 	if err != nil {
 		return "error", err.Error(), ""
@@ -80,7 +80,7 @@ func (r Runner) run(parent context.Context, dir, key string) (status, reason, su
 		}
 	}
 	if err != nil || json.Unmarshal(b, &report) != nil {
-		return "error", "未生成有效 JSON 报告", ""
+		return "error", "invalid_report", ""
 	}
 	if m := rate.FindStringSubmatch(report.Text); key == "tcp" && len(m) > 1 {
 		success = m[1]
@@ -90,5 +90,5 @@ func (r Runner) run(parent context.Context, dir, key string) (status, reason, su
 			return s.Status, s.Reason, success
 		}
 	}
-	return "error", "未找到对应测评结果", success
+	return "error", "missing_result", success
 }

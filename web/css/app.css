@@ -38,11 +38,20 @@ nav button[aria-current=page]{background:#18434b;color:#8debd9}
 aside[hidden]~.workspace{margin-left:0}
 header{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--rule)}
 header>div,main{max-width:1320px;margin:auto;padding:0 28px}
-header>div{height:calc(var(--top) - 1px)}
-header .cluster{flex-wrap:nowrap}
+header>div{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:12px;min-height:calc(var(--top) - 1px)}
+#pageTitle{white-space:nowrap}
 #toggleNav,#closeNav{padding:8px;line-height:1}
 #toggleNav{color:#425e71;border-color:#dbe4e9}
-#policy{font-size:13px}
+#policy{font-size:13px;text-align:right;white-space:normal}
+.languagePicker{position:relative;display:inline-flex;align-items:center;gap:7px;flex:none;color:#425e71;padding:8px 10px;border:1px solid #dbe4e9;border-radius:8px;font-size:13px}
+.languagePicker:hover{background:#e6f7f3;color:var(--teal)}
+.languagePicker:focus-within{outline:3px solid #28b9b3;outline-offset:2px}
+.languagePicker:after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
+.languagePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+@media(max-width:940px){
+ #languageName,.languagePicker:after{display:none}
+ .languagePicker{padding:8px}
+}
 main{padding-top:22px}
 section,dialog{border-radius:14px;border:1px solid var(--rule);background:white;padding:20px;min-width:0;margin-bottom:18px}
 .pill{color:#067664;background:#def5ee;border-radius:6px;padding:3px 8px;font-size:12px;white-space:nowrap}
@@ -120,10 +129,9 @@ pre.error{color:#ffccab}
  #closeNav{display:block}
  main,header>div{padding:0 12px}
  main{padding-top:12px}
- header>div{flex-wrap:nowrap!important;gap:6px!important}
- header .cluster{gap:7px}
- h1{font-size:17px;white-space:nowrap}
- #policy{font-size:11px;text-align:right;white-space:normal}
+ header>div{gap:8px}
+ h1{font-size:17px;line-height:1.25}
+ #policy{font-size:11px;line-height:1.3}
  .formPage section{padding:16px}
  .zoneField .cluster{flex-basis:100%;justify-content:flex-start}
  .zoneField select{width:100%}
@@ -163,6 +171,11 @@ button.destructive:hover{background:#952819}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 #cleanupDone:not(:empty){background:#def5ee;color:#086e5f;border-radius:8px;padding:10px 16px;margin-bottom:14px}
 @media(max-width:600px){
+ header>div{grid-template-columns:auto 1fr auto;align-content:center;row-gap:1px}
+ #toggleNav,.languagePicker{grid-row:1/3}
+ .languagePicker{grid-column:3}
+ #policy{grid-column:2;justify-self:start;text-align:left}
+ #policy.pill{padding:1px 5px}
  #aboutPage .row{flex-direction:column;align-items:flex-start}
  #cleanup{padding:15px}
  #pickList label{grid-template-columns:16px minmax(0,1fr) auto;row-gap:2px}

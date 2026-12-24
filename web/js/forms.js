@@ -7,10 +7,10 @@ const presets={peak:['ping','tcp','backtrace'],hardware:groups[0],all:groups.fla
 const itemsOf=form=>[...form.querySelectorAll('.checks input:checked')].map(box=>box.value)
 const resetsParameters=form=>form===formPages.new||(form===formPages.schedule&&!planDraft?.Start)
 const dirty=new Set()
-function feedback(form,message='',error=false){
+function feedback(form,message,error=false){
  const output=form.querySelector('.feedback')
  output.classList.toggle('danger',error)
- output.textContent=message
+ ui.message(output,message)
 }
 function choose(form,keys){
  for(const box of form.querySelectorAll('.checks input'))box.checked=keys.includes(box.value)
@@ -19,9 +19,9 @@ function updatePicker(form){
  const items=itemsOf(form)
  const reset=form.querySelector('.reset')
  reset.disabled=resetsParameters(form)&&!items.some(k=>state.Fields[k])
- reset.title=resetsParameters(form)?t('将已选项目的参数恢复为全局默认值','Restore global defaults for the selected tests'):''
+ reset.title=resetsParameters(form)?t('form.restoreHint'):''
  if(form===formPages.new)form.querySelector('[type=submit]').disabled=!items.length
- if(!items.length)feedback(form,t('请选择测评项目。','Select at least one test.'))
+ if(!items.length)feedback(form,()=>t('form.required'))
  form.querySelector('.picker .countLabel').textContent=items.length+' / '+presets.all.length
  form.querySelector('.picker p').hidden=!items.some(k=>['cpu','memory','disk','speed'].includes(k))
  for(const button of form.querySelectorAll('[data-preset]')){
@@ -44,9 +44,9 @@ function updateForm(key){
  if(key==='schedule'&&planDraft){
   const reset=form.querySelector('.reset')
   reset.hidden=!dirty.has(key)
-  reset.textContent=planDraft.Start?t('撤销更改','Revert changes'):t('恢复默认','Reset')
-  $('planEditorTitle').textContent=planDraft.ID?t('编辑计划','Edit schedule'):planDraft.Start?t('复制计划','Copy schedule'):t('新建计划','New schedule')
-  $('savePlan').textContent=planDraft.ID?t('保存计划','Save schedule'):t('创建计划','Create schedule')
+  reset.textContent=planDraft.Start?t('form.revert'):t('form.reset')
+  $('planEditorTitle').textContent=planDraft.ID?t('plan.edit'):planDraft.Start?t('plan.copy'):t('plan.new')
+  $('savePlan').textContent=planDraft.ID?t('plan.save'):t('plan.create')
   updateWindowPreview()
  }
  $('unsaved').hidden=page==='dashboard'||page==='new'||!dirty.has(page)
@@ -106,7 +106,7 @@ function initForms(){
   if(key!=='settings'){
    form.querySelector('.picker').append($('modulePicker').content.cloneNode(true))
    form.querySelectorAll('.checks').forEach((container,i)=>{
-    container.innerHTML=groups[i].map(k=>'<label><input type=checkbox value="'+k+'"><span data-en="'+namesEN[k]+'">'+namesZH[k]+'</span></label>').join('')
+    container.innerHTML=groups[i].map(k=>'<label><input type=checkbox value="'+k+'"><span data-i18n="test.'+k+'"></span></label>').join('')
    })
    for(const button of form.querySelectorAll('[data-preset]')){
     button.onclick=()=>{choose(form,presets[button.dataset.preset]);changed()}
@@ -134,7 +134,7 @@ function initForms(){
   form.querySelector('.reset').onclick=()=>{
    if(resetsParameters(form)){
     parameters.restoreDefaults(form)
-    feedback(form,t('已将所选项目的参数恢复为全局默认值。','Restored global parameters for the selected tests.'))
+    feedback(form,()=>t('form.restored'))
    }else resetDraft(key)
   }
   form.onsubmit=e=>{e.preventDefault();submitForm(key)}
@@ -151,31 +151,30 @@ function syncForms(){
    if(planDraft)updateForm(key)
    continue
   }
-  if(lastSaved.language!==state.Settings.Language)feedback(formPages[key])
   const value=JSON.stringify(values[key])
   if(lastSaved[key]!==value&&!dirty.has(key))resetDraft(key)
   lastSaved[key]=value
   updateForm(key)
  }
- lastSaved.language=state.Settings.Language
+ lastSaved.language=ui.language
 }
 async function submitForm(key){
  const form=formPages[key],fields=form.querySelector('fieldset')
  if(fields.disabled||(key==='schedule'&&(!planDraft||!$('planQuestion').hidden)))return
  const fail=message=>feedback(form,message,true)
  const params=parameters.collect(form)
- if(!params)return fail(t('请检查测评参数。','Check the test parameters.'))
+ if(!params)return fail(()=>t('form.invalid'))
  let payload
  if(key==='settings'){
   if($('upload').checked&&!state.Settings.Upload&&!$('acceptUpload').checked)return
   payload={Language:$('language').value,Upload:$('upload').checked,Defaults:params}
  }else{
   const Items=itemsOf(form)
-  if(!Items.length)return fail(t('请至少选择一个测评项目。','Select at least one test.'))
+  if(!Items.length)return fail(()=>t('form.required'))
   payload={Items,Params:params}
   if(key==='schedule'){
    const win=planWindow(),error=timeError(win)
-   if(error)return fail(error)
+   if(error)return fail(()=>timeError(win))
    if(!$('planName').value.trim())automaticName=true
    syncPlanName(win)
    payload={...payload,ID:planDraft.ID,Revision:planDraft.Revision,Name:$('planName').value.trim(),AutoName:automaticName,Enabled:$('enable').checked,...win}
@@ -184,13 +183,13 @@ async function submitForm(key){
  if(key==='settings'&&$('settingsZone').value!==lastSaved.zone)payload.TimeZone=$('settingsZone').value
  const endpoint={new:'run',schedule:'plans',settings:'settings'}[key]
  fields.disabled=true
- feedback(form,key==='new'?t('正在启动…','Starting…'):t('正在保存…','Saving…'))
+ feedback(form,()=>key==='new'?t('form.starting'):t('form.saving'))
  try{
   const response=await api(endpoint,payload)
   dirty.delete(key)
   if(key==='new')selectedRunID=''
   if(key==='schedule'){
-   await finishPlan(response,t('已保存「'+payload.Name+'」','Saved “'+payload.Name+'”'))
+   await finishPlan(response,()=>t('plan.saved',{plan:payload.Name}))
    return
   }
   await refresh()
@@ -199,8 +198,8 @@ async function submitForm(key){
    if(page==='new')navigate('dashboard',{detail:true})
   }else{
    updateForm(key)
-   if(page===key)feedback(form,t('设置已保存。','Settings saved.'))
+   if(page===key)feedback(form,()=>t('settings.saved'))
   }
- }catch(e){fail(planError(e))}
+ }catch(e){fail(()=>apiError(e))}
  finally{fields.disabled=false}
 }

@@ -94,7 +94,7 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
-	for _, path := range []string{"/", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/analysis.js", "/analysis.css"} {
+	for _, path := range []string{"/", "/i18next.min.js", "/i18n.js", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/analysis.js", "/analysis.css"} {
 		req := httptest.NewRequest("GET", path, nil)
 		resp := httptest.NewRecorder()
 		s.ServeHTTP(resp, req)
@@ -129,6 +129,56 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	for _, repo := range []string{"oneclickvirt/ecs", "whoarei/goecs-web"} {
 		if !strings.Contains(page, `href="https://github.com/`+repo+`"`) {
 			t.Error("missing GitHub link", repo)
+		}
+	}
+}
+
+func TestLocaleAssets(t *testing.T) {
+	s := newTestServer(t)
+	t.Setenv("WEB_USERNAME", "tester")
+	t.Setenv("WEB_PASSWORD", "fixture")
+	for _, lang := range []string{"zh-CN", "zh-TW", "en", "ja", "ko", "unknown"} {
+		req := httptest.NewRequest("GET", "/locales/"+lang+".json", nil)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != 401 {
+			t.Fatalf("%s bypassed authentication", lang)
+		}
+		req.SetBasicAuth("tester", "fixture")
+		w = httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if lang == "unknown" {
+			if w.Code != 404 {
+				t.Fatal(w.Code)
+			}
+			continue
+		}
+		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
+			t.Fatal(lang, w.Code, w.Header())
+		}
+	}
+}
+
+func TestLocalizedRequestErrors(t *testing.T) {
+	s := newTestServer(t)
+	if err := s.restore(); err != nil {
+		t.Fatal(err)
+	}
+	s.stop = func() {}
+	for _, tc := range []struct {
+		path, input, message string
+		status               int
+	}{
+		{"/run", `{"Items":["cpu"]}`, "run_in_progress", 409},
+		{"/run", `{"Items":["unknown"]}`, "invalid_run", 400},
+		{"/settings", `{"Language":"ja","Upload":false}`, "invalid_settings", 400},
+	} {
+		req := httptest.NewRequest("POST", tc.path, strings.NewReader(tc.input))
+		req.Header.Set("X-Goecs", "1")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		if w.Code != tc.status || strings.TrimSpace(w.Body.String()) != tc.message {
+			t.Errorf("%s got %d %s", tc.path, w.Code, w.Body)
 		}
 	}
 }

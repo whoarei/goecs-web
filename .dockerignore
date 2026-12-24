@@ -6,4 +6,7 @@
 !web/index.html
 !web/js/*.js
 !web/css/*.css
+!web/locales/*.json
+!web/vendor/i18next.min.js
+!web/vendor/i18next.LICENSE
 !engine.sh

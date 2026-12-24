@@ -104,6 +104,7 @@
 }
 @container (max-width:520px){
  #analysisPage #analysisStats tr>*{width:auto;white-space:nowrap}
+ #analysisPage #analysisStats thead th{white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
  #analysisPage #analysisOutcomes thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  #analysisPage #analysisOutcomes tbody{display:grid}
  #analysisPage #analysisOutcomes tr{display:grid;grid-template-columns:auto auto 1fr;gap:6px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}

@@ -4,12 +4,14 @@ package web
 import (
 	"embed"
 	"net/http"
+	"path"
+	"strings"
 )
 
 //go:embed index.html
 var index []byte
 
-//go:embed js/*.js css/*.css
+//go:embed js/*.js css/*.css locales/*.json vendor/i18next.min.js vendor/i18next.LICENSE
 var assets embed.FS
 
 // ServeAsset keeps the public URLs independent of the source directories.
@@ -19,12 +21,17 @@ func ServeAsset(w http.ResponseWriter, r *http.Request) bool {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(index)
-	case "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/history.js", "/history-data.js", "/analysis.js":
+	case "/i18next.min.js", "/i18next.LICENSE":
+		http.ServeFileFS(w, r, assets, "vendor"+r.URL.Path)
+	case "/i18n.js", "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/history.js", "/history-data.js", "/analysis.js":
 		http.ServeFileFS(w, r, assets, "js"+r.URL.Path)
 	case "/app.css", "/schedules.css", "/history.css", "/parameters.css", "/analysis.css":
 		http.ServeFileFS(w, r, assets, "css"+r.URL.Path)
 	default:
-		return false
+		if ok, _ := path.Match("/locales/*.json", r.URL.Path); !ok {
+			return false
+		}
+		http.ServeFileFS(w, r, assets, strings.TrimPrefix(r.URL.Path, "/"))
 	}
 	return true
 }

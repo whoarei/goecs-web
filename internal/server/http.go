@@ -22,7 +22,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		u, p, _ := r.BasicAuth()
 		if u != loginName() || subtle.ConstantTimeCompare([]byte(p), []byte(token)) != 1 {
 			w.Header().Set("WWW-Authenticate", `Basic realm="GoECS"`)
-			http.Error(w, "请登录", 401)
+			http.Error(w, "login_required", 401)
 			return
 		}
 	}
@@ -56,7 +56,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != "POST" {
-		http.Error(w, "POST required", 405)
+		http.Error(w, "post_required", 405)
 		return
 	}
 
@@ -104,7 +104,7 @@ func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.Valid() {
-		http.Error(w, "请检查项目、时间和间隔", 400)
+		http.Error(w, "invalid_run", 400)
 		return
 	}
 	params, err := p.Params.Snapshot(p.Items, nil, s.state.Defaults)
@@ -114,7 +114,12 @@ func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Params = params
 	if err := s.launch(p.Tests(), "手动"); err != nil {
-		http.Error(w, err.Error(), 409)
+		if err == errRunInProgress {
+			http.Error(w, err.Error(), 409)
+			return
+		}
+		log.Printf("start run: %v", err)
+		http.Error(w, "start_failed", 500)
 	}
 }
 
@@ -129,7 +134,7 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.Upload == nil || (input.Language != "zh" && input.Language != "en") {
-		http.Error(w, "Invalid language or upload option", 400)
+		http.Error(w, "invalid_settings", 400)
 		return
 	}
 	next := s.state

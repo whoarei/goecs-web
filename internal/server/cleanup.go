@@ -215,7 +215,7 @@ func (s *server) applyCleanup(req cleanupRequest) error {
 
 func (s *server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "POST required", 405)
+		http.Error(w, "post_required", 405)
 		return
 	}
 	var req cleanupRequest

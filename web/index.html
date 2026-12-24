@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title data-en="GoECS Web · Benchmarks">GoECS Web · 测评工作台</title>
+<title>GoECS Web</title>
 <link rel="stylesheet" href="/schedules.css">
 <link rel="stylesheet" href="/history.css">
 <link rel="stylesheet" href="/app.css">
@@ -36,93 +36,100 @@
  <div class=brand>
   <svg width="32" height="32" aria-hidden="true"><use href="#i-brand"/></svg>
   <strong>GoECS Web</strong>
-  <button id=closeNav class=link onclick="hideDrawer()" aria-label="关闭侧栏"><svg class=icon aria-hidden="true"><use href="#i-close"/></svg></button>
+  <button id=closeNav class=link onclick="hideDrawer()"><svg class=icon aria-hidden="true"><use href="#i-close"/></svg></button>
  </div>
  <nav>
-  <button data-page="dashboard" disabled><svg class=icon aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-en="Benchmarks">测评工作台</span></button>
-  <button class=new id=newButton data-page="new" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New run">新建测评</span></button>
-  <button id=scheduleButton data-page="schedule" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-en="Schedule">定时计划</span></button>
-  <button id=historyButton data-page="history" disabled><svg class=icon aria-hidden="true"><use href="#i-history"/></svg><span data-en="History">测评历史</span></button>
-  <button data-page="analysis" disabled><svg class=icon aria-hidden="true"><use href="#i-analysis"/></svg><span data-en="Analysis">测评分析</span></button>
-  <button id=prefsButton data-page="settings" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-en="Settings">设置</span></button>
-  <button data-page="about" disabled><svg class=icon aria-hidden="true"><use href="#i-info"/></svg><span data-en="About">关于</span></button>
+  <button data-page="dashboard" disabled><svg class=icon aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-i18n="nav.dashboard"></span></button>
+  <button class=new id=newButton data-page="new" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="nav.new"></span></button>
+  <button id=scheduleButton data-page="schedule" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-i18n="nav.schedule"></span></button>
+  <button id=historyButton data-page="history" disabled><svg class=icon aria-hidden="true"><use href="#i-history"/></svg><span data-i18n="nav.history"></span></button>
+  <button data-page="analysis" disabled><svg class=icon aria-hidden="true"><use href="#i-analysis"/></svg><span data-i18n="nav.analysis"></span></button>
+  <button id=prefsButton data-page="settings" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="nav.settings"></span></button>
+  <button data-page="about" disabled><svg class=icon aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="nav.about"></span></button>
  </nav>
  <div class=version>GoECS v0.2.44<span id=zoneName></span></div>
 </aside>
 <div id=shade onclick="hideDrawer()" aria-hidden="true"></div>
 <div id=workspace class=workspace>
-<header><div class=row>
- <div class=cluster><button id=toggleNav aria-controls=sidebar aria-expanded=false aria-label="展开侧栏" onclick="toggleNavPanel()"><svg class=icon aria-hidden="true"><use href="#i-menu"/></svg></button><h1 id=pageTitle>测评工作台</h1></div>
+<header><div>
+ <button id=toggleNav aria-controls=sidebar aria-expanded=false onclick="toggleNavPanel()"><svg class=icon aria-hidden="true"><use href="#i-menu"/></svg></button>
+ <h1 id=pageTitle></h1>
  <span id=policy></span>
+ <label class=languagePicker>
+  <svg class=icon aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+  <span id=languageName aria-hidden=true></span>
+  <select id=uiLanguage disabled><option value=auto data-i18n="nav.auto"></option></select>
+ </label>
 </div></header>
 <main>
+<div id=languageError class=danger role=alert></div>
 <div id=notice role=alert></div>
 <div id=cleanupDone role=status></div>
 <div id=dashboardPage hidden>
 <div id=trends>
- <section><div class=row><h2 data-en="Latency by carrier">三网延迟趋势</h2><small id=plan></small></div><div id=trend></div></section>
- <section><div class=row><h2 data-en="Bandwidth trends">带宽测速趋势</h2><select id=speedNode hidden></select></div><div id=speedTrend></div></section>
+ <section><div class=row><h2 data-i18n="board.latency"></h2><small id=plan></small></div><div id=trend></div></section>
+ <section><div class=row><h2 data-i18n="board.bandwidth"></h2><select id=speedNode hidden></select></div><div id=speedTrend></div></section>
 </div>
 <div id=detail>
- <section id=emptyRun class=empty hidden><h2 data-en="Start your first run">开始第一次测评</h2><p data-en="Choose from 14 tests. Results are saved for each run.">可选择 14 个测评项目，结果按次归档。</p><button class=primary onclick="navigate('new')" data-en="Choose tests">选择测评项目</button></section>
+ <section id=emptyRun class=empty hidden><h2 data-i18n="board.first"></h2><p data-i18n="board.intro"></p><button class=primary onclick="navigate('new')" data-i18n="board.choose"></button></section>
  <section id=runPanel hidden><div id=runOverview></div><div id=steps></div></section>
 </div>
 </div>
 <div id=historyPage hidden>
  <div class="row historyToolbar">
-  <button class="link" id=toTrends><svg class=icon aria-hidden=true><use href="#i-trend"/></svg> <span data-en="Latency and bandwidth trends">延迟和带宽趋势</span></button>
+  <button class="link" id=toTrends><svg class=icon aria-hidden=true><use href="#i-trend"/></svg> <span data-i18n="history.trends"></span></button>
   <small id=historyZone></small>
  </div>
  <section id=historyPanel>
   <div class="row historyTop">
    <div class="cluster historyTabs">
-    <button id=allHistory aria-pressed=true><span data-en="All runs">全部记录</span><b id=historyCount></b></button>
-    <button id=failedHistory aria-pressed=false><span data-en="Issues">异常</span><b id=issueCount></b></button>
+    <button id=allHistory aria-pressed=true><span data-i18n="history.all"></span><b id=historyCount></b></button>
+    <button id=failedHistory aria-pressed=false><span data-i18n="history.issues"></span><b id=issueCount></b></button>
    </div>
    <div class=cluster>
-    <button id=manage disabled data-en="Clean up">清理数据</button>
-    <button id=exportHistory disabled><svg class=icon aria-hidden=true><use href="#i-save"/></svg><span data-en="Export history">导出历史</span></button>
-    <button id=compareRuns disabled><svg class=icon aria-hidden=true><use href="#i-compare"/></svg><span data-en="Compare">对比测评</span></button>
-    <button class=primary id=analyzeHistory disabled><svg class=icon aria-hidden=true><use href="#i-analysis"/></svg><span data-en="Analyze">分析数据</span></button>
+    <button id=manage disabled data-i18n="history.cleanup"></button>
+    <button id=exportHistory disabled><svg class=icon aria-hidden=true><use href="#i-save"/></svg><span data-i18n="history.export"></span></button>
+    <button id=compareRuns disabled><svg class=icon aria-hidden=true><use href="#i-compare"/></svg><span data-i18n="history.compare"></span></button>
+    <button class=primary id=analyzeHistory disabled><svg class=icon aria-hidden=true><use href="#i-analysis"/></svg><span data-i18n="history.analyze"></span></button>
    </div>
   </div>
   <div class="row historyFilters">
    <select id=historyDays>
-    <option value="7" data-en="Last 7 days">最近 7 天</option>
-    <option value="2" data-en="Last 2 days">最近 2 天</option>
-    <option value="1" data-en="Today">今天</option>
-    <option value="30" data-en="Last 30 days">最近 30 天</option>
-    <option value="0" data-en="All time">全部时间</option>
+    <option value="7" data-i18n="history.week"></option>
+    <option value="2" data-i18n="history.twoDays"></option>
+    <option value="1" data-i18n="time.today"></option>
+    <option value="30" data-i18n="history.month"></option>
+    <option value="0" data-i18n="history.allTime"></option>
    </select>
    <select id=historySource></select>
    <select id=historyItem></select>
    <div class=historySwitch>
-    <button data-group=date aria-pressed=true data-en="By date">按日期</button>
-    <button data-group=source aria-pressed=false data-en="By schedule">按计划</button>
+    <button data-group=date aria-pressed=true data-i18n="history.byDate"></button>
+    <button data-group=source aria-pressed=false data-i18n="history.byPlan"></button>
    </div>
   </div>
   <div id=historyHead class="runGrid runHead">
-   <span data-en="Time">时间</span><span data-en="Source">测评来源</span><span data-en="Status">状态</span>
+   <span data-i18n="history.time"></span><span data-i18n="history.source"></span><span data-i18n="history.status"></span>
    <div class=historyLatency>
-    <label><select id=historyMetric><option>P50</option><option>P95</option></select> <span data-en="Latency (ms)">延迟 (ms)</span></label>
-    <div class=historyNetworks><span data-en="Telecom">电信</span><span data-en="Unicom">联通</span><span data-en="Mobile">移动</span></div>
+    <label><select id=historyMetric><option>P50</option><option>P95</option></select> <span data-i18n="history.latency"></span></label>
+    <div class=historyNetworks><span data-i18n="carrier.telecom"></span><span data-i18n="carrier.unicom"></span><span data-i18n="carrier.mobile"></span></div>
    </div>
-   <span>TCP<br><span data-en="Success">成功率</span></span><span></span>
+   <span>TCP<br><span data-i18n="metric.success"></span></span><span></span>
   </div>
   <div id=historyGroups></div>
-  <div class="row historyBottom muted"><span id=historySummary role=status></span><span data-en="— No reading">— 未取得数据</span></div>
+  <div class="row historyBottom muted"><span id=historySummary role=status></span><span data-i18n="history.missing"></span></div>
  </section>
  <div id=historyCompare hidden>
   <div class="row historyToolbar">
-   <button id=returnHistory class="link returnLink"><svg class=icon aria-hidden=true><use href="#i-arrow"/></svg><span data-en="Back to history">返回历史</span></button>
+   <button id=returnHistory class="link returnLink"><svg class=icon aria-hidden=true><use href="#i-arrow"/></svg><span data-i18n="history.back"></span></button>
    <div class=historySwitch><button data-metric=P50>P50</button><button data-metric=P95>P95</button></div>
   </div>
   <section>
-   <h2 data-en="Compare runs">对比测评</h2>
+   <h2 data-i18n="compare.title"></h2>
    <div class=compareChoices>
-    <label><span class=baseColor data-en="Baseline">基准测评</span><select id=compareBase></select></label>
+    <label><span class=baseColor data-i18n="compare.baseline"></span><select id=compareBase></select></label>
     <button id=swapRuns><svg class=icon aria-hidden=true><use href="#i-swap"/></svg></button>
-    <label><span class=testColor data-en="Comparison">对比测评</span><select id=compareTarget></select></label>
+    <label><span class=testColor data-i18n="compare.target"></span><select id=compareTarget></select></label>
    </div>
    <div id=comparisonResult aria-live=polite></div>
   </section>
@@ -132,17 +139,17 @@
  <section class=analysisOverview>
   <div class=row>
    <div class=analysisSource>
-    <div class=cluster><h2 id=datasetName></h2><button id=useSystem class=link hidden data-en="Back to system history">返回系统历史</button></div>
+    <div class=cluster><h2 id=datasetName></h2><button id=useSystem class=link hidden data-i18n="analysis.back"></button></div>
     <small id=analysisRange></small>
    </div>
    <div class=cluster>
-    <button id=importHistory><svg class=icon aria-hidden=true><use href="#i-import"/></svg><span data-en="Import JSON">导入 JSON</span></button>
+    <button id=importHistory><svg class=icon aria-hidden=true><use href="#i-import"/></svg><span data-i18n="analysis.import"></span></button>
     <input id=importFile type=file accept=".json,application/json" hidden>
-    <button id=exportAnalysis><svg class=icon aria-hidden=true><use href="#i-save"/></svg><span data-en="Export selection">导出所选</span></button>
-    <button id=chooseRuns class=primary data-en="Select runs">选择记录</button>
+    <button id=exportAnalysis><svg class=icon aria-hidden=true><use href="#i-save"/></svg><span data-i18n="analysis.export"></span></button>
+    <button id=chooseRuns class=primary data-i18n="analysis.choose"></button>
    </div>
   </div>
-  <small class=importHint data-en="Import a GoECS Web history JSON for analysis in this tab only. It stays in your browser.">可导入 GoECS Web 导出的历史 JSON。文件仅在当前浏览器标签页分析，不会上传。</small>
+  <small class=importHint data-i18n="analysis.importHint"></small>
   <p id=importError role=alert></p>
   <div id=analysisTotals></div>
  </section>
@@ -151,14 +158,14 @@
   <section class=analysisChart>
    <div class="row analysisControls">
     <div class=metricTabs>
-     <button data-series=ping data-en="Latency">三网延迟</button>
-     <button data-series=speed data-en="Bandwidth">带宽测速</button>
-     <button data-series=tcp data-en="TCP success">TCP 成功率</button>
-     <button data-series=duration data-en="Duration">测评耗时</button>
+     <button data-series=ping data-i18n="metric.latency"></button>
+     <button data-series=speed data-i18n="test.speed"></button>
+     <button data-series=tcp data-i18n="metric.tcp"></button>
+     <button data-series=duration data-i18n="metric.runTime"></button>
     </div>
     <div class=historySwitch>
-     <button data-period=run aria-pressed=true data-en="By run">逐次</button>
-     <button data-period=hour aria-pressed=false data-en="By hour">按小时</button>
+     <button data-period=run aria-pressed=true data-i18n="analysis.byRun"></button>
+     <button data-period=hour aria-pressed=false data-i18n="analysis.byHour"></button>
     </div>
    </div>
    <div class="row chartOptions">
@@ -168,34 +175,34 @@
    </div>
    <div id=analysisTrend></div>
    <details id=sampleDetails hidden>
-    <summary><span data-en="Run details and parameters">本轮明细与参数</span><span id=sampleStatus></span></summary>
+    <summary><span data-i18n="analysis.details"></span><span id=sampleStatus></span></summary>
     <div id=sampleSteps class=historySteps></div>
    </details>
    <div id=analysisStats></div>
    <small id=analysisCaveat></small>
   </section>
   <section>
-   <div class=row><h2 data-en="Test outcomes">项目执行情况</h2><div id=outcomeLegend></div></div>
+   <div class=row><h2 data-i18n="analysis.outcomes"></h2><div id=outcomeLegend></div></div>
    <div id=analysisOutcomes></div>
-   <small data-en="Each parameter set counts as a separate test. Skipped tests are excluded from mean duration.">同一项目的不同参数分别计次。平均耗时不含跳过的项目。</small>
+   <small data-i18n="analysis.outcomesHint"></small>
   </section>
  </div>
 </div>
 <div id=formArea class=formPage hidden>
  <div class=pageHeading>
-  <button id=backToBoard class="link returnLink" onclick="navigate('dashboard')"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-en="Back to benchmarks">返回工作台</span></button>
-  <button id=backToSchedules class="link returnLink" onclick="cancelPlan()" hidden><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-en="Back to schedules">返回计划列表</span></button>
-  <span id=unsaved class=muted hidden data-en="Unsaved changes">有未保存的更改</span>
+  <button id=backToBoard class="link returnLink" onclick="navigate('dashboard')"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-i18n="nav.back"></span></button>
+  <button id=backToSchedules class="link returnLink" onclick="cancelPlan()" hidden><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-i18n="plan.back"></span></button>
+  <span id=unsaved class=muted hidden data-i18n="form.unsaved"></span>
   <span id=planZone class=muted hidden></span>
  </div>
  <div id=scheduleOverview hidden>
   <section class=timeline>
    <div class="row scheduleHead">
-    <div class=cluster><h2 data-en="Schedule preview">调度预览</h2><small id=scheduleTotal></small></div>
+    <div class=cluster><h2 data-i18n="plan.preview"></h2><small id=scheduleTotal></small></div>
     <div class=cluster>
      <div class=dayPicker role=group>
-      <button data-day="0" aria-pressed=true data-en="Today">今天</button>
-      <button data-day="1" aria-pressed=false data-en="Tomorrow">明天</button>
+      <button data-day="0" aria-pressed=true data-i18n="time.today"></button>
+      <button data-day="1" aria-pressed=false data-i18n="time.tomorrow"></button>
      </div>
      <button class=planIcon id=foldTimeline aria-expanded=true aria-controls="timelinePlot mergeInfo"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg></button>
     </div>
@@ -205,198 +212,200 @@
   </section>
   <section class=scheduleTable>
    <div class="row scheduleHead">
-    <div class=cluster><h2 data-en="Schedules">计划列表</h2><small id=scheduleCount></small></div>
-    <button class=primary id=addSchedule><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New schedule">新建计划</span></button>
+    <div class=cluster><h2 data-i18n="plan.list"></h2><small id=scheduleCount></small></div>
+    <button class=primary id=addSchedule><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="plan.new"></span></button>
    </div>
-   <div id=planNotice class=row role=status hidden><span></span><button id=undoPlan class=link data-en="Undo" hidden>撤销</button></div>
+   <div id=planNotice class=row role=status hidden><span></span><button id=undoPlan class=link data-i18n="plan.undo" hidden></button></div>
    <div id=scheduleList></div>
   </section>
-  <div class=muted data-en="Schedules due in the same minute share a run. Only tests with identical parameters are deduplicated. An active run skips the batch.">同一分钟触发的计划合并执行，项目和参数都相同才只测一次。已有测评在运行时跳过本轮。</div>
+  <div class=muted data-i18n="plan.mergeHint"></div>
  </div>
  <form id=newPage class=testEditor hidden novalidate><fieldset>
   <div class=picker></div>
   <section class=paramList hidden></section>
   <div class=formActions>
    <span role=status class=feedback></span>
-   <button type=button class=reset data-en="Reset">恢复默认</button>
-   <button type=submit class=primary data-en="Start run">开始测评</button>
+   <button type=button class=reset data-i18n="form.reset"></button>
+   <button type=submit class=primary data-i18n="form.start"></button>
   </div>
  </fieldset></form>
  <form id=schedulePage class=testEditor hidden novalidate><fieldset>
   <section class=planWindow>
    <div class="row editorHeading">
-    <h2 id=planEditorTitle tabindex="-1">新建计划</h2>
-    <label class=enablePlan><span data-en="Enabled">启用计划</span><input type=checkbox id=enable role=switch></label>
+    <h2 id=planEditorTitle tabindex="-1"></h2>
+    <label class=enablePlan><span data-i18n="plan.enabled"></span><input type=checkbox id=enable role=switch></label>
    </div>
    <div class=fieldLabel>
-    <label for=planName data-en="Schedule name">计划名称</label>
-    <button type=button id=autoPlanName class=link hidden data-en="Use automatic name">恢复自动命名</button>
+    <label for=planName data-i18n="plan.name"></label>
+    <button type=button id=autoPlanName class=link hidden data-i18n="plan.autoName"></button>
    </div>
    <textarea id=planName rows=1 maxlength=40 autocomplete=off spellcheck=false></textarea>
    <div class=timeFields>
     <div>
-     <div class=fieldLabel><label for=start data-en="Start time">开始时间</label><button type=button id=startNow class=link data-en="Now">现在</button></div>
+     <div class=fieldLabel><label for=start data-i18n="plan.start"></label><button type=button id=startNow class=link data-i18n="plan.now"></button></div>
      <input type=time id=start required>
     </div>
     <div>
-     <div class=fieldLabel><span id=durationLabel data-en="Duration">持续时间</span><label class=unlimited><input type=checkbox id=unlimited><span data-en="No end">不限时</span></label></div>
+     <div class=fieldLabel><span id=durationLabel data-i18n="plan.duration"></span><label class=unlimited><input type=checkbox id=unlimited><span data-i18n="plan.unlimited"></span></label></div>
      <div class="unitBox durationBox" role=group aria-labelledby=durationLabel>
       <input type=number id=durationHours min=0 step=1 required inputmode=numeric>
-      <label for=durationHours data-en="h">小时</label>
+      <label for=durationHours data-i18n="time.h"></label>
       <input type=number id=durationMinutes min=0 max=59 step=1 required inputmode=numeric>
-      <label for=durationMinutes data-en="min">分钟</label>
-      <span id=openEnded hidden data-en="Until disabled">持续至手动停用</span>
+      <label for=durationMinutes data-i18n="time.min"></label>
+      <span id=openEnded hidden data-i18n="plan.untilDisabled"></span>
      </div>
     </div>
     <div>
-     <label class=fieldLabel for=interval data-en="Interval">间隔</label>
+     <label class=fieldLabel for=interval data-i18n="plan.interval"></label>
      <div class=unitBox>
       <input type=number min=5 max=240 required id=interval inputmode=numeric aria-describedby=intervalUnit>
-      <label for=interval id=intervalUnit data-en="min">分钟</label>
+      <label for=interval id=intervalUnit data-i18n="time.min"></label>
      </div>
     </div>
    </div>
    <p id=windowPreview role=status></p>
-   <div class="row planOverlap" id=planOverlap hidden><span></span><button type=button id=shiftPlan data-en="Shift by 5 min">推迟 5 分钟</button></div>
+   <div class="row planOverlap" id=planOverlap hidden><span></span><button type=button id=shiftPlan data-i18n="plan.shift"></button></div>
   </section>
   <div class=picker></div>
   <section class=paramList hidden></section>
   <div class=formActions id=planActions>
-   <button type=button class="link danger" id=removePlan hidden><svg class=icon aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Delete schedule">删除计划</span></button>
+   <button type=button class="link danger" id=removePlan hidden><svg class=icon aria-hidden="true"><use href="#i-trash"/></svg> <span data-i18n="plan.delete"></span></button>
    <span role=status class=feedback></span>
-   <button type=button class="link reset" hidden>撤销更改</button>
-   <button type=button onclick="cancelPlan()" data-en="Cancel">取消</button>
-   <button type=submit class=primary id=savePlan>保存计划</button>
+   <button type=button class="link reset" hidden></button>
+   <button type=button onclick="cancelPlan()" data-i18n="common.cancel"></button>
+   <button type=submit class=primary id=savePlan></button>
   </div>
   <div class="row planQuestion" id=planQuestion hidden>
-   <span></span><div class=cluster><button type=button id=planContinue data-en="Keep editing">继续编辑</button><button type=button class=destructive id=planConfirm></button></div>
+   <span></span><div class=cluster><button type=button id=planContinue data-i18n="plan.keep"></button><button type=button class=destructive id=planConfirm></button></div>
   </div>
  </fieldset></form>
  <form id=settingsPage hidden novalidate><fieldset>
   <section class=paramList hidden></section>
   <section>
    <div class=row>
-    <h2><label for=language data-en="Interface and report language">界面与报告语言</label></h2>
-    <select id=language><option value=zh>简体中文</option><option value=en>English</option></select>
+    <h2><label for=language data-i18n="settings.reportLanguage"></label></h2>
+    <select id=language><option value=zh lang="zh-CN">简体中文</option><option value=en lang="en">English</option></select>
    </div>
-   <p data-en="Ping, return paths and traceroute use the Chinese engine. Ping targets follow the selected scope.">Ping、三网回程和路由追踪始终使用中文引擎。Ping 测试节点由测评参数决定。</p>
+   <p data-i18n="settings.reportHint"></p>
   </section>
   <section>
    <div class="row zoneField" style="margin-top:0">
-    <h2><label for=settingsZone data-en="Time zone">时区</label></h2>
-    <div class=cluster><select id=settingsZone></select><button type=button class="link useDeviceZone" data-en="Use device time zone">使用设备时区</button></div>
+    <h2><label for=settingsZone data-i18n="settings.zone"></label></h2>
+    <div class=cluster><select id=settingsZone></select><button type=button class="link useDeviceZone" data-i18n="settings.device"></button></div>
    </div>
    <p class="muted zonePreview"></p>
    <p class="muted zoneChanged" hidden></p>
-   <p data-en="Applies to schedules, history and charts for everyone. The scheduled hours stay the same in the new time zone.">定时计划、测评历史和图表共用此时区。修改后，计划仍按原来填写的钟点执行。</p>
+   <p data-i18n="settings.zoneHint"></p>
   </section>
   <section>
    <div class=row>
-    <h2 data-en="Report sharing">报告分享</h2>
-    <label class=checkLine><input id=upload type=checkbox><span data-en="Upload reports">上传测评报告</span></label>
+    <h2 data-i18n="settings.sharing"></h2>
+    <label class=checkLine><input id=upload type=checkbox><span data-i18n="settings.upload"></span></label>
    </div>
-   <p data-en="GoECS will try to upload each text report to paste.spiritlhl.net. Anyone with the link may see public IPs, host details and routes.">开启后，GoECS 会尝试将每个项目的文本报告上传至 paste.spiritlhl.net。报告可能包含公网 IP、主机信息和路由。持有分享链接的人可能查看报告。</p>
-   <p data-en="Applies to future manual and scheduled runs. Existing reports will neither be uploaded nor withdrawn.">设置对之后启动的手动和定时任务生效。不会补传历史报告，也不会撤回已上传的报告。</p>
-   <label class="checkLine confirmUpload warn" id=uploadNotice hidden><input id=acceptUpload type=checkbox><span data-en="I agree to upload future manual and scheduled reports to paste.spiritlhl.net.">我确认允许向 paste.spiritlhl.net 上传今后手动和定时测评的报告。</span></label>
+   <p data-i18n="settings.privacy"></p>
+   <p data-i18n="settings.future"></p>
+   <label class="checkLine confirmUpload warn" id=uploadNotice hidden><input id=acceptUpload type=checkbox><span data-i18n="settings.consent"></span></label>
   </section>
   <div class=formActions>
    <span role=status class=feedback></span>
-   <button type=button class=reset data-en="Revert changes">撤销更改</button>
-   <button type=submit class=primary id=savePrefs data-en="Save settings">保存设置</button>
+   <button type=button class=reset data-i18n="form.revert"></button>
+   <button type=submit class=primary id=savePrefs data-i18n="settings.save"></button>
   </div>
  </fieldset></form>
 </div>
 <section id=aboutPage hidden>
  <h2 class=cluster><svg width="40" height="40" aria-hidden="true"><use href="#i-brand"/></svg>GoECS Web</h2>
- <p data-en="Use GoECS to benchmark your server’s hardware and network. Schedule recurring tests and compare results over time.">使用 GoECS 测评服务器的硬件性能和网络质量。你可以在浏览器中设置定时计划，对比历次测评结果。</p>
+ <p data-i18n="about.description"></p>
  <div class=row>
-  <strong data-en="Web dashboard">Web 面板</strong>
+  <strong data-i18n="about.dashboard"></strong>
   <a href="https://github.com/whoarei/goecs-web" target="_blank" rel="noopener noreferrer">https://github.com/whoarei/goecs-web<svg class=icon aria-hidden="true"><use href="#i-external"/></svg></a>
  </div>
  <div class=row>
-  <strong data-en="GoECS engine">GoECS 测评引擎</strong>
+  <strong data-i18n="about.engine"></strong>
   <a href="https://github.com/oneclickvirt/ecs" target="_blank" rel="noopener noreferrer">https://github.com/oneclickvirt/ecs<svg class=icon aria-hidden="true"><use href="#i-external"/></svg></a>
  </div>
 </section>
-<footer class=muted data-en="Measured from this server to test nodes. Network tests contact third parties.">测量方向为当前服务器到测试节点 · 网络项目会访问第三方服务</footer>
+<footer class=muted data-i18n="about.footer"></footer>
 </main>
 </div>
 <dialog id=historyPicker aria-labelledby=pickerTitle>
  <div class=row><h2 id=pickerTitle></h2><small id=pickerZone></small></div>
  <p id=pickerScope></p>
- <label id=exportRange hidden><span data-en="Export range">导出范围</span><select id=pickRange></select></label>
+ <label id=exportRange hidden><span data-i18n="picker.range"></span><select id=pickRange></select></label>
  <div class=pickFilters>
-  <label><span data-en="Start date">开始日期</span><input id=pickFrom type=date></label>
-  <label><span data-en="End date">结束日期</span><input id=pickUntil type=date></label>
-  <label><span data-en="Source">测评来源</span><select id=pickSource></select></label>
-  <label><span data-en="Test">测评项目</span><select id=pickItem></select></label>
+  <label><span data-i18n="picker.from"></span><input id=pickFrom type=date></label>
+  <label><span data-i18n="picker.to"></span><input id=pickUntil type=date></label>
+  <label><span data-i18n="history.source"></span><select id=pickSource></select></label>
+  <label><span data-i18n="common.test"></span><select id=pickItem></select></label>
  </div>
  <div class="row pickCommands">
-  <label><input type=checkbox id=pickAll><span data-en="Select all matches">全选匹配记录</span></label>
-  <button class=link id=resetPick data-en="Reset filters">重置筛选</button>
+  <label><input type=checkbox id=pickAll><span data-i18n="picker.selectAll"></span></label>
+  <button class=link id=resetPick data-i18n="picker.reset"></button>
  </div>
  <div id=datasetRows></div>
  <p id=pickerError role=alert hidden></p>
  <div class="row pickFooter">
   <strong id=datasetCount role=status></strong>
   <div class=cluster>
-   <button id=cancelPick data-en="Cancel">取消</button>
+   <button id=cancelPick data-i18n="common.cancel"></button>
    <button class=primary id=applyPick></button>
   </div>
  </div>
 </dialog>
 <dialog id=cleanup aria-labelledby=cleanupTitle>
-<h2 id=cleanupTitle data-en="Clean up local data">清理本地测评数据</h2>
+<h2 id=cleanupTitle data-i18n="cleanup.title"></h2>
 <div id=cleanupOptions>
-<h3 class=row><span data-en="What to delete">删除范围</span><small id=usageScope></small></h3>
-<label class=mode><input type=radio name=scope id=onlyFiles onchange="updateScope()"><span><b data-en="Reports and logs only">只删除报告和日志</b><small id=keepSummary></small></span><strong id=filesSize></strong></label>
-<label class=mode><input type=radio name=scope id=wholeRuns onchange="updateScope()"><span><b data-en="Entire runs">删除整条测评记录</b><small data-en="Also remove summaries and trend points.">同时删除摘要和趋势数据点。</small></span><strong id=runsSize></strong></label>
+<h3 class=row><span data-i18n="cleanup.scope"></span><small id=usageScope></small></h3>
+<label class=mode><input type=radio name=scope id=onlyFiles onchange="updateScope()"><span><b data-i18n="cleanup.files"></b><small id=keepSummary></small></span><strong id=filesSize></strong></label>
+<label class=mode><input type=radio name=scope id=wholeRuns onchange="updateScope()"><span><b data-i18n="cleanup.runs"></b><small data-i18n="cleanup.including"></small></span><strong id=runsSize></strong></label>
 <div id=bulkPicker>
 <h3 id=cleanupZoneTitle></h3>
 <div class=ranges>
-<button onclick="selectAge(7)" data-en="Older than 7 days">7 天前</button>
-<button onclick="selectAge(30)" data-en="Older than 30 days">30 天前</button>
-<button onclick="selectAge(0)" data-en="All eligible">全选可清理项</button>
-<button id=oldestBatch onclick="selectAge(0,cleanupLimit)" data-en="Oldest 500">最早 500 条</button>
-<button onclick="selectAge(null)" data-en="Clear selection">取消选择</button>
+<button onclick="selectAge(7)" data-i18n="cleanup.week"></button>
+<button onclick="selectAge(30)" data-i18n="cleanup.month"></button>
+<button onclick="selectAge(0)" data-i18n="cleanup.all"></button>
+<button id=oldestBatch onclick="selectAge(0,cleanupLimit)" data-i18n="cleanup.oldest"></button>
+<button onclick="selectAge(null)" data-i18n="cleanup.clear"></button>
 </div>
 <div id=pickList></div>
 <div class="row pickSummary">
 <span role=status><span id=pickCount></span> · <strong id=pickSize></strong></span>
-<small data-en="Up to 500 per batch. Active runs excluded.">每批最多 500 条。运行中的任务已排除。</small>
+<small data-i18n="cleanup.limit"></small>
 </div>
 </div>
 <p id=singleTime></p>
-<p class=muted id=sizeWarning hidden data-en="Some sizes are unavailable. You can still select runs and preview them.">部分记录的占用暂时无法统计，仍可选择记录并预览。</p>
+<p class=muted id=sizeWarning hidden data-i18n="cleanup.sizeWarning"></p>
 </div>
 <div id=cleanupReview hidden>
 <div class=summary><strong id=selectedSize></strong><p id=selectedTime></p><p id=scopeText></p></div>
-<p class=danger data-en="Permanent deletion. Settings and schedules stay intact. Previously uploaded or downloaded copies are unaffected.">删除后无法恢复。设置和定时计划会保留，已上传或下载的副本不受影响。</p>
-<p class=muted data-en="Estimates use local data sizes. Actual disk space reclaimed may differ.">按本地数据大小估算，实际释放的磁盘空间可能有差异。</p>
+<p class=danger data-i18n="cleanup.permanent"></p>
+<p class=muted data-i18n="cleanup.estimates"></p>
 </div>
 <div id=cleanupError class=danger role=alert></div>
 <div class=actions>
-<button id=cleanupCancel onclick="$('cleanup').close()" data-en="Cancel">取消</button>
-<button id=goBack onclick="editCleanup()" hidden data-en="Back">返回</button>
-<button id=previewBtn class=primary onclick="previewCleanup()" data-en="Preview">预览清理</button>
-<button id=deleteBtn class=destructive onclick="deleteSelected()" hidden data-en="Delete permanently">确认永久删除</button>
+<button id=cleanupCancel onclick="$('cleanup').close()" data-i18n="common.cancel"></button>
+<button id=goBack onclick="editCleanup()" hidden data-i18n="common.back"></button>
+<button id=previewBtn class=primary onclick="previewCleanup()" data-i18n="cleanup.preview"></button>
+<button id=deleteBtn class=destructive onclick="deleteSelected()" hidden data-i18n="cleanup.delete"></button>
 </div>
 </dialog>
 <template id=modulePicker>
  <section>
-  <div class=row><h2 data-en="Tests">测评项目</h2><span class=countLabel></span></div>
-  <p class=muted data-en="Tests run in sequence. Hardware and bandwidth tests may affect running services.">按顺序执行，带宽和硬件测试可能影响正在运行的服务。</p>
+  <div class=row><h2 data-i18n="form.tests"></h2><span class=countLabel></span></div>
+  <p class=muted data-i18n="form.warning"></p>
   <div class="cluster presets">
-   <button type=button data-preset=peak data-en="Peak hours">晚高峰</button>
-   <button type=button data-preset=hardware data-en="Hardware">硬件</button>
-   <button type=button data-preset=all data-en="All">全部</button>
-   <button type=button data-preset=none data-en="Clear">清空</button>
+   <button type=button data-preset=peak data-i18n="form.peak"></button>
+   <button type=button data-preset=hardware data-i18n="form.hardware"></button>
+   <button type=button data-preset=all data-i18n="form.all"></button>
+   <button type=button data-preset=none data-i18n="form.none"></button>
   </div>
-  <div class=moduleGroup><h3 data-en="System and hardware">系统与硬件</h3><div class=checks></div></div>
-  <div class=moduleGroup><h3 data-en="Network and routing">网络与线路</h3><div class=checks></div></div>
-  <div class=moduleGroup><h3 data-en="IP and services">IP 与服务</h3><div class=checks></div></div>
+  <div class=moduleGroup><h3 data-i18n="form.system"></h3><div class=checks></div></div>
+  <div class=moduleGroup><h3 data-i18n="form.network"></h3><div class=checks></div></div>
+  <div class=moduleGroup><h3 data-i18n="form.services"></h3><div class=checks></div></div>
  </section>
 </template>
+<script src="/i18next.min.js"></script>
+<script src="/i18n.js"></script>
 <script src="/schedules.js"></script>
 <script src="/history-data.js"></script>
 <script src="/history.js"></script>

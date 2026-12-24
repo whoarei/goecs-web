@@ -2,7 +2,6 @@ let cleanupClock,sizeRequest
 const cleanupLimit=500,cleanupSizes=new Map()
 
 const runTime=r=>cleanupClock.time(new Date(r.Start))+' '+cleanupClock.offset(new Date(r.Start))
-const enCount=(n,noun)=>n+' '+noun+(n===1?'':'s')
 function fileSize(bytes){
  let unit=0
  while(bytes>=1024&&unit<4){bytes/=1024;unit++}
@@ -13,7 +12,7 @@ function usageText(runs,mode){
  for(const r of runs){
   if(mode==='files'&&r.FilesCleared)continue
   const size=cleanupSizes.get(r.ID)
-  if(size===undefined)return t('统计中…','Calculating…')
+  if(size===undefined)return t('cleanup.calculating')
   if(size===null)return '—'
   if(mode!=='summary')bytes+=size.FileBytes
   if(mode!=='files')bytes+=size.SummaryBytes
@@ -51,14 +50,14 @@ function openCleanup(singleID,runs=state.Runs){
  cleanupSizes.clear()
  $('bulkPicker').hidden=!!singleID
  cleanupClock=displayClock
- $('usageScope').textContent=singleID?t('本次测评占用','This run'):t('当前 '+candidates.length+' 条记录合计','Total for '+enCount(candidates.length,'run'))
- $('cleanupZoneTitle').textContent=(runs.length===state.Runs.length?t('按开始时间选择记录','Choose runs by start time'):t('仅当前筛选的测评','Filtered runs only'))+' · '+cleanupClock.zone
- $('singleTime').textContent=singleID?t('测评时间　','Run started at ')+runTime(candidates[0]):''
+ $('usageScope').textContent=singleID?t('cleanup.single'):t('cleanup.total',{count:candidates.length})
+ $('cleanupZoneTitle').textContent=(runs.length===state.Runs.length?t('cleanup.byStart'):t('cleanup.filtered'))+' · '+cleanupClock.zone
+ $('singleTime').textContent=singleID?t('cleanup.start',{time:runTime(candidates[0])}):''
  $('onlyFiles').disabled=candidates.every(r=>r.FilesCleared)
  $('onlyFiles').checked=!singleID&&!$('onlyFiles').disabled
  $('wholeRuns').checked=!$('onlyFiles').checked
  $('pickList').innerHTML=candidates.map((r,i)=>{
-  const source=r.FilesCleared?t('文件已清理','Files removed'):runSource(r)+' · '+t(r.Steps.length+' 项',enCount(r.Steps.length,'test'))
+  const source=r.FilesCleared?t('cleanup.removed'):runSource(r)+' · '+t('count.tests',{count:r.Steps.length})
   return '<label><input type=checkbox value="'+i+'" '+(singleID?'checked':'')+'><span>'+runTime(r)+'</span><small>'+source+'</small><b class=runSize></b></label>'
  }).join('')
  editCleanup()
@@ -90,7 +89,7 @@ function renderSizes(start=0,end=candidates.length){
  $('filesSize').textContent=usageText(candidates,'files')
  $('runsSize').textContent=usageText(candidates,'runs')
  const summary=usageText(candidates,'summary')
- $('keepSummary').textContent=t('保留测评摘要和趋势（'+summary+'）。','Keep summaries and trends ('+summary+').')
+ $('keepSummary').textContent=t('cleanup.keep',{size:summary})
  $('sizeWarning').hidden=!candidates.some(r=>cleanupSizes.get(r.ID)===null)
  const cells=$('pickList').getElementsByClassName('runSize'),mode=cleanupMode()
  for(let i=start;i<end;i++)cells[i].textContent=usageText([candidates[i]],mode)
@@ -98,8 +97,8 @@ function renderSizes(start=0,end=candidates.length){
 }
 function updateSelection(){
  const runs=selectedRuns(),n=runs.length
- $('pickCount').textContent=t('已选 '+n+' 条',n+' selected')
- $('pickSize').textContent=t('预计释放 ','Estimated savings ')+usageText(runs,cleanupMode())
+ $('pickCount').textContent=t('cleanup.selected',{count:n})
+ $('pickSize').textContent=t('cleanup.savings',{size:usageText(runs,cleanupMode())})
  $('previewBtn').disabled=cleaning||!n||n>cleanupLimit
 }
 function editCleanup(){
@@ -116,10 +115,10 @@ function cleanupBusy(busy){
 }
 function cleanupError(e,removing){
  const message=e.message.trim()
- if(message==='selection_changed')return t('记录已变化，请关闭后重新选择。','History changed. Close and select again.')
- if(message==='invalid_selection')return t('请重新选择 1 至 500 条记录。','Select 1–500 runs.')
- if(removing)return t('清理未确认完成，部分文件可能已删除。请刷新并检查存储空间和权限后重试。','Cleanup was not confirmed. Some files may be gone. Refresh and check disk space and permissions before retrying.')
- return t('无法读取测评文件，请刷新并检查权限。','Unable to read files. Refresh and check permissions.')
+ if(message==='selection_changed')return t('cleanup.changed')
+ if(message==='invalid_selection')return t('cleanup.invalid')
+ if(removing)return t('cleanup.failed')
+ return t('cleanup.read')
 }
 async function previewCleanup(){
  const runs=selectedRuns()
@@ -131,9 +130,9 @@ async function previewCleanup(){
   const p=JSON.parse(await api('cleanup',payload))
   for(const id of payload.IDs)cleanupSizes.set(id,p.ByID[id])
   pendingCleanup=payload
-  $('selectedSize').textContent=t(p.Count+' 条记录 · '+p.Files+' 个文件 · 预计释放 ',enCount(p.Count,'run')+' · '+enCount(p.Files,'file')+' · estimated savings ')+usageText(runs,payload.Mode)
+  $('selectedSize').textContent=[t('count.runs',{count:p.Count}),t('count.files',{count:p.Files}),t('cleanup.savings',{size:usageText(runs,payload.Mode)})].join(' · ')
   $('selectedTime').textContent=runTime(runs.at(-1))+(runs.length>1?' — '+runTime(runs[0]):'')
-  $('scopeText').textContent=payload.Mode==='files'?t('将删除报告和日志，保留摘要与趋势。','Delete reports and logs. Keep summaries and trends.'):t('将删除整条记录，包括报告、日志、摘要和趋势数据点。','Delete entire runs, including reports, logs, summaries and trend points.')
+  $('scopeText').textContent=payload.Mode==='files'?t('cleanup.confirmFiles'):t('cleanup.confirmRuns')
   $('cleanupOptions').hidden=$('previewBtn').hidden=true
   $('cleanupReview').hidden=$('deleteBtn').hidden=$('goBack').hidden=false
  }catch(e){$('cleanupError').textContent=cleanupError(e,false)}
@@ -148,9 +147,9 @@ async function deleteSelected(){
   pendingCleanup=null
   $('cleanup').close()
   const n=payload.IDs.length
-  $('cleanupDone').textContent=payload.Mode==='files'?t('已清理 '+n+' 条测评的文件，摘要和趋势已保留。','Removed files for '+n+' runs. Summaries and trends kept.'):t('已删除 '+n+' 条测评记录。','Deleted '+n+' runs.')
+  ui.message($('cleanupDone'),()=>payload.Mode==='files'?t('cleanup.filesDone',{count:n}):t('cleanup.runsDone',{count:n}))
   clearTimeout(doneTimer)
-  doneTimer=setTimeout(()=>$('cleanupDone').textContent='',6000)
+  doneTimer=setTimeout(()=>ui.message($('cleanupDone')),6000)
   await refresh()
  }catch(e){$('cleanupError').textContent=cleanupError(e,true)}
  finally{cleanupBusy(false)}
