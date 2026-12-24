@@ -41,8 +41,8 @@ func pingStats(body string) map[string]PingStats {
 	return out
 }
 
-func readPing(id string) map[string]PingStats {
-	b, err := os.ReadFile(filepath.Join(id, "ping", "report.json"))
+func readPing(dir string) map[string]PingStats {
+	b, err := os.ReadFile(filepath.Join(dir, "report.json"))
 	var report struct{ Text string }
 	if err != nil || json.Unmarshal(b, &report) != nil {
 		return nil

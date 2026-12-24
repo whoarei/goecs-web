@@ -33,7 +33,7 @@ func (s *server) commitPlan(w http.ResponseWriter, next State, p schedule.Plan) 
 
 func (s *server) undoPlan(w http.ResponseWriter, r *http.Request) {
 	var req struct{ Undo string }
-	if !decodePlan(w, r, &req) {
+	if !decodeInput(w, r, &req) {
 		return
 	}
 	if s.undo == nil || req.Undo != s.undo.token {
@@ -53,11 +53,15 @@ func (s *server) undoPlan(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func decodePlan(w http.ResponseWriter, r *http.Request, dst any) bool {
+func decodeInput(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	dec.DisallowUnknownFields()
 	if dec.Decode(dst) != nil || dec.Decode(new(any)) != io.EOF {
-		http.Error(w, "invalid_plan", http.StatusBadRequest)
+		code := "invalid_plan"
+		if r.URL.Path == "/settings" || r.URL.Path == "/run" {
+			code = "invalid_params"
+		}
+		http.Error(w, code, http.StatusBadRequest)
 		return false
 	}
 	return true
@@ -77,7 +81,7 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	path := r.URL.Path
 	if path == "/plans/toggle" || path == "/plans/delete" {
-		if !decodePlan(w, r, &change) {
+		if !decodeInput(w, r, &change) {
 			return
 		}
 		if change.ID == "" || (path == "/plans/toggle") != (change.Enabled != nil) {
@@ -85,7 +89,7 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		input.ID, input.Revision = change.ID, change.Revision
-	} else if !decodePlan(w, r, &input) {
+	} else if !decodeInput(w, r, &input) {
 		return
 	}
 
@@ -131,6 +135,12 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid_plan", 400)
 		return
 	}
+	params, err := p.Params.Snapshot(p.Items, previous.Params, next.Defaults)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	p.Params = params
 	if input.TimeZone != nil {
 		next.Settings.TimeZone = *input.TimeZone
 	}

@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),namesZH={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
-const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'China Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
+const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
 let names=namesZH
 const t=(zh,en)=>state.Settings?.Language==='en'?en:zh
 function localize(){

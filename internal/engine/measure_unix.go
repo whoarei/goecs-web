@@ -23,15 +23,18 @@ type Result struct {
 	Speed                   *SpeedStats
 }
 
-func (r Runner) Measure(ctx context.Context, id, key string) Result {
-	status, reason, success := r.run(ctx, filepath.Join(id, key), key)
+func (r Runner) Measure(ctx context.Context, id, key string, variant int) Result {
+	dir := StepDir(key, variant)
+	status, reason, success := r.run(ctx, filepath.Join(id, dir), key)
 	result := Result{Status: status, Reason: reason, Success: success}
 	// Even an interrupted process may have written a usable report.
 	switch key {
 	case "ping":
-		result.Ping = readPing(id)
+		if r.Params["ping-scope"] != "international" {
+			result.Ping = readPing(filepath.Join(id, dir))
+		}
 	case "speed":
-		result.Speed = ReadSpeed(id)
+		result.Speed = readSpeed(id, dir)
 	}
 	return result
 }

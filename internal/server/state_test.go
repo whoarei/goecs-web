@@ -74,6 +74,10 @@ func TestScheduleMigration(t *testing.T) {
 			var old struct{ Plan schedule.Plan }
 			json.Unmarshal([]byte(tc.body), &old)
 			old.Plan.ID, old.Plan.Name, old.Plan.Revision, old.Plan.Configured = "legacy", "原定时计划", 1, true
+			old.Plan.Params, err = old.Plan.Params.Snapshot(old.Plan.Items, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if !reflect.DeepEqual(old.Plan, s.Plans[0]) {
 				t.Fatal(s.Plans)
 			}

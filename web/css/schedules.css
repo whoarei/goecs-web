@@ -71,13 +71,7 @@
 #planNotice{background:#e8f7f2;color:#076658;margin:0;border-radius:0;padding:9px var(--schedule-pad)}
 #planNotice span{flex:1;min-width:0}
 #planNotice.danger{color:#a43b28;background:#fff3f0}
-#newPage .presets{margin-top:16px}
-
-/* Time, selection and actions occupy one surface in the schedule editor. */
-#formArea:has(#schedulePage:not([hidden])){max-width:940px}
-#schedulePage{container-type:inline-size}
-#schedulePage fieldset{background:white;border:1px solid var(--rule);border-radius:14px;padding:0 26px}
-#schedulePage section{padding:22px 0;margin:0;border:0;border-radius:0}
+#schedulePage .picker section{border-top:1px solid var(--rule)}
 #schedulePage .editorHeading{margin-bottom:16px}
 #schedulePage .editorHeading h2{font-size:18px}
 .enablePlan,.unlimited{display:inline-flex;align-items:center;gap:8px}
@@ -97,58 +91,29 @@
 #schedulePage .unlimited{gap:6px}
 #schedulePage #unlimited{width:15px;height:15px}
 #schedulePage #windowPreview{font-variant-numeric:tabular-nums;font-size:13px;margin:10px 0 0;max-width:100%;overflow-wrap:anywhere}
-#schedulePage .picker section{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 10px;border-top:1px solid var(--rule)}
-#schedulePage .picker .row{justify-content:flex-start;gap:10px}
-#schedulePage .picker h2{font-size:16px}
-#schedulePage .picker .countLabel{font-size:13px;color:var(--muted);font-weight:450}
-#schedulePage .picker p{grid-column:1/-1;order:1;margin:1px 0 0;font-size:13px;color:#8a5315}
-#schedulePage .presets{justify-content:flex-end;gap:2px}
-#schedulePage .presets button{background:transparent;border:0;border-radius:6px;padding:5px 10px;color:#4e6474;font-weight:500}
-#schedulePage .presets button:hover,#schedulePage .presets button[aria-pressed=true]{background:#e7f6f2;color:var(--teal)}
-#schedulePage .moduleGroup{grid-column:1/-1;display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;gap:9px;margin:0}
-#schedulePage .moduleGroup h3{font-size:13px;font-weight:500;color:var(--muted);margin:0}
-#schedulePage .checks{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-#schedulePage .checks label{padding:9px 8px;border-radius:7px;border:0;gap:8px;font-size:14px}
-#schedulePage .checks label:hover{background:#f2f6f7}
-#schedulePage .checks label:has(:checked){background:#eaf8f4}
-#schedulePage .checks input{height:16px;width:16px}
-#schedulePage #planActions{margin:0;border-top:1px solid var(--rule);padding:16px 0;gap:10px}
 #planActions .reset{font-size:13px;color:var(--muted)}
 #planActions #removePlan{margin-right:auto;padding-left:0}
 #planActions .feedback:empty{display:none}
 #planQuestion{margin:0 0 16px}
 @container (max-width:810px){
- #schedulePage .moduleGroup{grid-template-columns:1fr;gap:4px}
- #schedulePage .checks label{font-size:13px;padding:9px 6px;gap:6px}
- #schedulePage fieldset{padding-inline:20px}
  #schedulePage .timeFields{gap:12px}
 }
 @container (max-width:670px){
- #schedulePage .checks{grid-template-columns:repeat(3,minmax(0,1fr))}
- #schedulePage .picker section{grid-template-columns:1fr;gap:13px}
- #schedulePage .picker .row{justify-content:space-between}
- #schedulePage .presets{justify-content:flex-start;margin-top:-4px}
  #schedulePage .timeFields{grid-template-columns:1fr 1.24fr .8fr}
  #schedulePage .unitBox{padding:0 8px;gap:4px}
  #schedulePage .durationBox label:first-of-type{padding-right:6px;margin-right:1px}
 }
 @container (max-width:545px){
  @supports not (field-sizing:content){#schedulePage #planName{min-height:66px}}
- #schedulePage fieldset{padding-inline:15px}
- #schedulePage section{padding-block:16px}
  #schedulePage .editorHeading{margin-bottom:12px}
  #schedulePage .timeFields{grid-template-columns:1fr 1fr;gap:12px 10px}
  #schedulePage .timeFields>div:nth-child(2){grid-column:1/-1;grid-row:2}
  #schedulePage #start{padding:6px 7px}
- #schedulePage .checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
- #schedulePage .checks label{padding:9px 4px}
- #schedulePage .presets button{padding-inline:8px}
  #schedulePage #planActions{gap:6px;justify-content:flex-end}
  #schedulePage #planActions .feedback:not(:empty){flex-basis:100%}
- #schedulePage #planActions .reset{display:none}
+ #schedulePage #planActions:has(#removePlan:not([hidden])) .reset{display:none}
 }
 @media(pointer:coarse){
- #schedulePage .checks label,#schedulePage .presets button{min-height:42px}
  #schedulePage :is(.timeFields input,#planName){font-size:16px}
 }
 @container (max-width:830px){

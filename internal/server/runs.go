@@ -12,7 +12,7 @@ import (
 )
 
 // The caller holds mu. Save the new run before handing it to the worker.
-func (s *server) launch(items []string, source string, triggers ...schedule.Ref) error {
+func (s *server) launch(items []engine.Test, source string, triggers ...schedule.Ref) error {
 	if s.stop != nil || s.ctx.Err() != nil {
 		return fmt.Errorf("已有任务正在执行")
 	}
@@ -25,8 +25,14 @@ func (s *server) launch(items []string, source string, triggers ...schedule.Ref)
 		Settings: s.state.Settings,
 		Triggers: triggers,
 	}
-	for _, k := range items {
-		r.Steps = append(r.Steps, Step{Key: k, Status: "waiting"})
+	count := map[string]int{}
+	for _, item := range items {
+		count[item.Key]++
+		step := Step{Key: item.Key, Params: item.Params, Status: "waiting"}
+		if count[item.Key] > 1 {
+			step.Variant = count[item.Key]
+		}
+		r.Steps = append(r.Steps, step)
 	}
 	if err := os.Mkdir(r.ID, 0700); err != nil {
 		return err
@@ -45,6 +51,7 @@ func (s *server) launch(items []string, source string, triggers ...schedule.Ref)
 func (s *server) execute(ctx context.Context, r *Run) {
 	runner := engine.Runner{Binary: s.enginePath, Language: r.Settings.Language, Upload: r.Settings.Upload}
 	status := "ok"
+	domesticPing := false
 	for i := range r.Steps {
 		if ctx.Err() != nil {
 			break
@@ -55,19 +62,26 @@ func (s *server) execute(ctx context.Context, r *Run) {
 		s.persist()
 		s.mu.Unlock()
 		start := time.Now()
-		result := runner.Measure(ctx, r.ID, st.Key)
+		runner.Params = st.Params
+		result := runner.Measure(ctx, r.ID, st.Key, st.Variant)
 
 		s.mu.Lock()
 		st.Seconds = int(time.Since(start).Seconds())
 		st.Status = result.Status
 		st.Reason = result.Reason
-		if result.Speed != nil {
+		// Keep one stable trend point per run. International Ping never
+		// contributes carrier readings. Extra variants keep their own values.
+		if st.Variant > 1 {
+			st.Speed, st.Ping, st.Success = result.Speed, result.Ping, result.Success
+		}
+		if st.Key == "speed" && st.Variant == 0 {
 			r.Speed = result.Speed
 		}
-		if result.Ping != nil {
+		if st.Key == "ping" && !domesticPing && st.Params["ping-scope"] != "international" {
 			r.Ping = result.Ping
+			domesticPing = true
 		}
-		if result.Success != "" {
+		if st.Key == "tcp" && st.Variant == 0 {
 			r.Success = result.Success
 		}
 		if result.Status != "ok" {

@@ -42,6 +42,12 @@ func historyFixture(t *testing.T) *server {
 			}
 		}
 	}
+	var err error
+	s.state.Defaults, err = engine.Options(nil).ResolveDefaults(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.state.Plans[0].Params = engine.Options{"ping": s.state.Defaults["ping"]}
 	if err := save(s.state); err != nil {
 		t.Fatal(err)
 	}

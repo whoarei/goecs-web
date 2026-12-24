@@ -94,7 +94,7 @@ func TestEmbeddedAssetsAndHistory(t *testing.T) {
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
-	for _, path := range []string{"/", "/app.css", "/app.js", "/forms.js", "/cleanup.js", "/dashboard.js", "/schedules.js", "/schedules.css", "/history.js", "/history.css"} {
+	for _, path := range []string{"/", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/schedules.css", "/history.js", "/history.css"} {
 		req := httptest.NewRequest("GET", path, nil)
 		resp := httptest.NewRecorder()
 		s.ServeHTTP(resp, req)

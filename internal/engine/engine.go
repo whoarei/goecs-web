@@ -20,11 +20,12 @@ type Runner struct {
 	Binary   string
 	Language string
 	Upload   bool
+	Params   Params
 }
 
 func (r Runner) flags(key string) []string {
 	lang := r.Language
-	// English GoECS switches Ping to international nodes and disables China routes.
+	// English GoECS overrides China Ping and disables China routes.
 	if key == "ping" || key == "nt3" || key == "backtrace" {
 		lang = "zh"
 	}
@@ -32,5 +33,19 @@ func (r Runner) flags(key string) []string {
 	for _, k := range modules {
 		args = append(args, fmt.Sprintf("-%s=%t", k, key == k))
 	}
+	for _, field := range Fields[key] {
+		if v, ok := r.Params[field.Key]; ok && field.valid(v) {
+			args = append(args, "-"+field.Key+"="+v)
+		}
+	}
 	return args
+}
+
+// The first occurrence keeps the legacy path. Later variants have their own
+// reports, logs and temporary files, even when two schedules start together.
+func StepDir(key string, variant int) string {
+	if variant > 1 {
+		return key + "-" + strconv.Itoa(variant)
+	}
+	return key
 }

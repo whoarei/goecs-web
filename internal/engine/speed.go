@@ -58,10 +58,14 @@ func speedStats(text string) *SpeedStats {
 }
 
 func ReadSpeed(id string) *SpeedStats {
+	return readSpeed(id, "speed")
+}
+
+func readSpeed(id, dir string) *SpeedStats {
 	if _, err := strconv.ParseUint(id, 10, 64); err != nil {
 		return nil
 	}
-	file, err := os.OpenInRoot(".", id+"/speed/report.json")
+	file, err := os.OpenInRoot(".", id+"/"+dir+"/report.json")
 	if err != nil {
 		return nil
 	}

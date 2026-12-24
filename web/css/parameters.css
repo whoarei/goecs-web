@@ -1,0 +1,71 @@
+/* Shared by the manual run and schedule editors. */
+#formArea:has(.testEditor:not([hidden])){max-width:940px}
+.testEditor{container-type:inline-size}
+.testEditor fieldset{background:white;border:1px solid var(--rule);border-radius:14px;padding:0 26px}
+.testEditor section{padding:22px 0;margin:0;border:0;border-radius:0}
+.testEditor .picker section{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 10px}
+.testEditor .picker .row{justify-content:flex-start;gap:10px}
+.testEditor .picker h2{font-size:16px}
+.testEditor .picker .countLabel{font-size:13px;color:var(--muted);font-weight:450}
+.testEditor .picker p{grid-column:1/-1;order:1;margin:1px 0 0;font-size:13px;color:#8a5315}
+.testEditor .presets{justify-content:flex-end;gap:2px}
+.testEditor .presets button{font-size:13px;background:transparent;border:0;border-radius:6px;padding:5px 10px;color:#4e6474;font-weight:500}
+.testEditor .presets button:hover,.testEditor .presets button[aria-pressed=true]{background:#e7f6f2;color:var(--teal)}
+.testEditor .moduleGroup{grid-column:1/-1;display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;gap:9px;margin:0}
+.testEditor .moduleGroup h3{font-size:13px;font-weight:500;color:var(--muted);margin:0}
+.testEditor .checks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.testEditor .checks label{display:flex;align-items:center;line-height:1.4;overflow-wrap:anywhere;padding:9px 8px;border-radius:7px;border:0;gap:8px;font-size:14px}
+.testEditor .checks label:hover{background:#f2f6f7}
+.testEditor .checks label:has(:checked){color:#066658;background:#eaf8f4}
+.testEditor .checks input[type=checkbox]{height:16px;width:16px}
+.testEditor .formActions{border-top:1px solid var(--rule);padding:16px 0;gap:10px}
+.testEditor .paramList{border-top:1px solid var(--rule);padding-block:18px 0}
+#settingsPage .paramList{container-type:inline-size;padding-bottom:8px}
+.paramHeading{gap:8px;margin-bottom:12px}
+.paramHeading h2{font-size:16px}
+.paramHeading .cluster{gap:10px}
+.paramHeading button,.paramRestore button{font-size:13px;padding-inline:3px}
+.paramRow{border-top:1px solid var(--rule)}
+.paramSummary{display:grid;grid-template-columns:minmax(115px,21%) minmax(0,1fr) auto 18px;align-items:center;gap:6px 12px;padding:10px 6px;min-height:47px;list-style:none;border-radius:7px}
+.paramSummary::-webkit-details-marker{display:none}
+.paramSummary b{font-weight:580}
+.paramSummary .muted{overflow-wrap:anywhere}
+.paramSummary .icon{grid-column:4;width:16px;color:var(--muted)}
+.paramRow[open] .icon{transform:rotate(90deg)}
+.paramRow[open] :is(.icon,b){color:var(--teal)}
+summary.paramSummary:hover{background:#f4f8fa}
+.paramFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px 18px;border-radius:9px;padding:12px 14px 14px;margin-bottom:12px;background:#f4f8fa}
+.paramFields label{display:grid;gap:5px;min-width:0;color:#506676;font-size:13px}
+.paramFields select,.paramFields input[type=number]{padding:7px 9px;width:100%;min-width:0;font-size:14px;color:var(--ink);height:38px}
+.paramFields input:invalid{border-color:#b63829}
+.paramRestore,.internationalHint{grid-column:1/-1}
+.paramRestore{gap:5px;margin-bottom:-5px}
+.paramRestore small{overflow-wrap:anywhere}
+@container (max-width:810px){
+ .testEditor .moduleGroup{grid-template-columns:1fr;gap:4px}
+ .testEditor .checks label{font-size:13px;padding:9px 6px;gap:6px}
+ .testEditor fieldset{padding-inline:20px}
+}
+@container (max-width:670px){
+ .testEditor .checks{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .testEditor .picker section{grid-template-columns:1fr;gap:13px}
+ .testEditor .picker .row{justify-content:space-between}
+ .testEditor .presets{justify-content:flex-start;margin-top:-4px}
+}
+@container (max-width:545px){
+ .testEditor fieldset{padding-inline:15px}
+ .testEditor section{padding-block:16px}
+ .testEditor .checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .testEditor .checks label{padding:9px 4px}
+ .testEditor .presets button{padding-inline:8px}
+ .paramSummary{grid-template-columns:minmax(0,1fr) auto 18px;gap:3px 8px;padding-inline:3px}
+ .paramSummary .pill{grid-column:2;grid-row:1}
+ .paramSummary .muted{grid-column:1/3;grid-row:2}
+ .paramSummary .icon{grid-column:3;grid-row:1/3}
+ .paramFields{grid-template-columns:1fr;padding:10px;gap:8px}
+ .paramHeading{align-items:flex-start;flex-direction:column;gap:5px}
+}
+@media(pointer:coarse){
+ .testEditor .checks label,.testEditor .presets button,.paramList button{min-height:44px}
+ .paramFields select,.paramFields input[type=number]{height:44px;font-size:16px}
+}

@@ -16,9 +16,10 @@ function choose(form,keys){
 }
 function updatePicker(form){
  const items=itemsOf(form)
- const schedule=form===formPages.schedule
- form.querySelector('.picker .countLabel').textContent=schedule?items.length+' / '+presets.all.length:t('已选 '+items.length+' / '+presets.all.length,items.length+' of '+presets.all.length+' selected')
- if(schedule)form.querySelector('.picker p').hidden=!items.some(k=>['cpu','memory','disk','speed'].includes(k))
+ if(form===formPages.new)form.querySelector('[type=submit]').disabled=!items.length
+ if(!items.length)feedback(form,t('请选择测评项目。','Select at least one test.'))
+ form.querySelector('.picker .countLabel').textContent=items.length+' / '+presets.all.length
+ form.querySelector('.picker p').hidden=!items.some(k=>['cpu','memory','disk','speed'].includes(k))
  for(const button of form.querySelectorAll('[data-preset]')){
   const keys=presets[button.dataset.preset]
   button.setAttribute('aria-pressed',String(items.length===keys.length&&keys.every(k=>items.includes(k))))
@@ -35,8 +36,11 @@ function updateForm(key){
  const form=formPages[key]
  if(key==='settings')updateConsent()
  else updatePicker(form)
+ parameters.render(form)
  if(key==='schedule'&&planDraft){
-  form.querySelector('.reset').hidden=!planDraft.ID||!dirty.has(key)
+  const reset=form.querySelector('.reset')
+  reset.hidden=!dirty.has(key)
+  reset.textContent=planDraft.Start?t('撤销更改','Revert changes'):t('恢复默认','Reset')
   $('planEditorTitle').textContent=planDraft.ID?t('编辑计划','Edit schedule'):planDraft.Start?t('复制计划','Copy schedule'):t('新建计划','New schedule')
   $('savePlan').textContent=planDraft.ID?t('保存计划','Save schedule'):t('创建计划','Create schedule')
   updateWindowPreview()
@@ -45,6 +49,7 @@ function updateForm(key){
 }
 function resetDraft(key){
  const form=formPages[key]
+ parameters.reset(form)
  if(key==='settings'){
   $('settingsZone').value=state.Settings.TimeZone||defaultZone
   $('language').value=state.Settings.Language
@@ -122,7 +127,13 @@ function initForms(){
    }
   }
   form.oninput=changed
-  form.querySelector('.reset').onclick=()=>resetDraft(key)
+  form.querySelector('.reset').onclick=()=>{
+   if(key==='schedule'&&!planDraft.Start){
+    parameters.reset(form)
+    choose(form,presets.peak)
+    changed()
+   }else resetDraft(key)
+  }
   form.onsubmit=e=>{e.preventDefault();submitForm(key)}
  }
 }
@@ -131,7 +142,7 @@ function initForms(){
 const lastSaved={}
 function syncForms(){
  syncZones()
- const values={new:presets.peak,settings:state.Settings}
+ const values={new:presets.peak,settings:[state.Settings,state.Defaults]}
  for(const key of Object.keys(formPages)){
   if(key==='schedule'){
    if(planDraft)updateForm(key)
@@ -149,20 +160,22 @@ async function submitForm(key){
  const form=formPages[key],fields=form.querySelector('fieldset')
  if(fields.disabled||(key==='schedule'&&(!planDraft||!$('planQuestion').hidden)))return
  const fail=message=>feedback(form,message,true)
+ const params=parameters.collect(form)
+ if(!params)return fail(t('请检查测评参数。','Check the test parameters.'))
  let payload
  if(key==='settings'){
   if($('upload').checked&&!state.Settings.Upload&&!$('acceptUpload').checked)return
-  payload={Language:$('language').value,Upload:$('upload').checked}
+  payload={Language:$('language').value,Upload:$('upload').checked,Defaults:params}
  }else{
   const Items=itemsOf(form)
   if(!Items.length)return fail(t('请至少选择一个测评项目。','Select at least one test.'))
-  payload={Items}
+  payload={Items,Params:params}
   if(key==='schedule'){
    const win=planWindow(),error=timeError(win)
    if(error)return fail(error)
    if(!$('planName').value.trim())automaticName=true
    syncPlanName(win)
-   payload={ID:planDraft.ID,Revision:planDraft.Revision,Name:$('planName').value.trim(),AutoName:automaticName,Items,Enabled:$('enable').checked,...win}
+   payload={...payload,ID:planDraft.ID,Revision:planDraft.Revision,Name:$('planName').value.trim(),AutoName:automaticName,Enabled:$('enable').checked,...win}
   }
  }
  if(key==='settings'&&$('settingsZone').value!==lastSaved.zone)payload.TimeZone=$('settingsZone').value

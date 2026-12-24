@@ -145,14 +145,16 @@ const historyView=(()=>{
   const compareLabel=x.keys[0]==='manual'?t('与上次手动测评对比','Compare with previous manual run'):
    x.keys[0]==='legacy'?t('与上次定时测评对比','Compare with previous scheduled run'):t('与上次同计划对比','Compare with previous schedule run')
   const compare=prev?'<button class=link data-action=previous data-base="'+esc(prev.r.ID)+'" data-key="'+id+'">'+icon('compare')+' '+compareLabel+'</button>':''
-  const steps=r.Steps.map(s=>{
+  const steps=r.Steps.map((s,i)=>{
+   const metrics=s.Variant?s:r
    let info=esc(s.Reason||'')
-   if(!info&&s.Key==='ping'&&r.Ping)info=ops.map(op=>carrier(op)+' '+num(netValue(r,op,'P50'))+' / '+num(netValue(r,op,'P95'))).join(' · ')+' (P50 / P95 ms)'
-   if(!info&&s.Key==='speed'&&r.Speed)info=speedLabel(r.Speed)
-   if(!info&&s.Key==='tcp'&&r.Success)info=t('握手成功率 ','Handshake success ')+esc(r.Success)
+   if(!info&&s.Key==='ping'&&metrics.Ping&&s.Params?.['ping-scope']!=='international')info=ops.map(op=>carrier(op)+' '+num(netValue(metrics,op,'P50'))+' / '+num(netValue(metrics,op,'P95'))).join(' · ')+' (P50 / P95 ms)'
+   if(!info&&s.Key==='speed'&&metrics.Speed)info=speedLabel(metrics.Speed)
+   if(!info&&s.Key==='tcp'&&metrics.Success)info=t('握手成功率 ','Handshake success ')+esc(metrics.Success)
+   info=[parameters.stepNote(r,s,i),info].filter(Boolean).join('<br>')
    return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?s.Seconds+t(' 秒',' s'):'')+'</small>'+badge(s.Status)+'</div>'
   }).join('')
-  const note=[x.stamp,displayClock.offset(new Date(r.Start)),itemCount(r.Steps.length),duration(r.Steps),r.Triggers?.length>1?t('合并测评','Merged run'):''].filter(Boolean).join(' · ')
+  const note=[x.stamp,displayClock.offset(new Date(r.Start)),itemCount(r.Steps.length),duration(r.Steps),r.Triggers?.length>1?t('合并测评','Merged run'):'',parameters.metricNote(r)].filter(Boolean).join(' · ')
   return '<div class=historyDetail><div class=row><small>'+note+'</small>'+compare+'</div><div class=historySteps>'+steps+
    '</div><div class=row><button class=link data-action=report data-key="'+id+'">'+
    (r.FilesCleared?t('查看摘要','View summary'):!isDone(r)?t('查看进度','View progress'):t('查看报告和日志','View reports and logs'))+icon('arrow')+
@@ -199,11 +201,17 @@ const historyView=(()=>{
   let note=peak?.d?t(peak.op+'延迟变化最大，'+metric+' 从 '+peak.v+' ms '+(peak.w>peak.v?'升至 ':'降至 ')+peak.w+' ms。',peak.op+' had the largest change in '+metric+', from '+peak.v+' to '+peak.w+' ms. '):''
   if(a.r.Speed||b.r.Speed)note+=t('带宽使用各轮有效节点中位数。','Bandwidth uses each run’s node medians. ')
   note+=t('缺失值不参与比较。节点不同会影响可比性。','Missing readings are excluded. Node selection may differ.')
+  note+=' '+(parameters.metricNote(a.r)||parameters.metricNote(b.r))
   html+='<p class=compareNote>'+note+'</p><h3>'+t('项目结果','Test results')+'</h3>'
   html+='<div class="compareStep muted"><span>'+t('测评项目','Test')+'</span><span>'+a.stamp+'</span><span>'+b.stamp+'</span></div>'
-  const keys=new Set([...a.r.Steps,...b.r.Steps].map(s=>s.Key))
-  const stateFor=(x,k)=>{const step=x.r.Steps.find(s=>s.Key===k);return step?badge(step.Status):'<span>—</span>'}
-  for(const key of keys)html+='<div class=compareStep><span>'+names[key]+'</span>'+stateFor(a,key)+stateFor(b,key)+'</div>'
+  const byParams=r=>new Map(r.Steps.map(s=>[parameters.signature(s.Key,s.Params),s]))
+  const left=byParams(a.r),right=byParams(b.r)
+  const stateFor=s=>s?badge(s.Status):'<span>—</span>'
+  for(const [id,s] of new Map([...left,...right])){
+   const params=parameters.recorded(s)
+   const detail=params?'<br><small>'+esc(params)+'</small>':''
+   html+='<div class=compareStep><span>'+names[s.Key]+detail+'</span>'+stateFor(left.get(id))+stateFor(right.get(id))+'</div>'
+  }
   $('comparisonResult').innerHTML=html
  }
  const groupButtons=()=>document.querySelectorAll('#historyPage [data-group]')
@@ -296,7 +304,7 @@ const historyView=(()=>{
   const ping=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
   graph($('trend'),ping,ops.map((op,i)=>({label:carrier(op),color:colors[i],get:r=>netValue(r,op,'P50')})),'ms',
    t('各运营商节点延迟 P50 · 最近 '+ping.length+' 次 Ping','Carrier latency P50 · Last '+ping.length+' Ping runs'),
-   t('暂无 Ping 样本。新建测评时可选择「三网 Ping」。','No Ping data yet. Select China Ping for a new run.'))
+   t('暂无国内 Ping 样本。可在「三网 Ping」中选择国内节点。','No China Ping data yet. Select China under Ping targets.'))
   const runs=state.Runs.filter(r=>r.Speed||r.Steps.some(s=>s.Key==='speed'&&['ok','partial','error','timeout','unavailable'].includes(s.Status))).slice(0,36).reverse()
   const nodes=[...new Set(runs.flatMap(r=>Object.keys(r.Speed?.Nodes||{})))].sort()
   const select=$('speedNode')

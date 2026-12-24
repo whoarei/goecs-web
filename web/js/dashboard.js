@@ -13,6 +13,8 @@ function renderDashboard(){
  html+='<div class=row><p>'+displayClock.offset(new Date(r.Start))+' · '+policy(r.Settings)+'</p>'+(r.Status==='running'?'':'<button class="link danger" onclick="openCleanup(selectedRunID)">'+t('删除本次数据','Delete run data')+'</button>')+'</div>'
  if(r.Triggers?.length)html+='<p class=triggerSource>'+t('触发计划','Schedules')+' · '+r.Triggers.map(ref=>escapeHTML(ref.Name)+' ('+ref.Items.map(k=>names[k]).join(', ')+')').join(' + ')+'</p>'
  if(r.FilesCleared)html+='<p>'+t('本次报告和日志已清理，仅保留测评摘要。','Reports and logs removed. Only the summary remains.')+'</p>'
+ const metricNote=parameters.metricNote(r)
+ if(metricNote)html+='<p>'+metricNote+'</p>'
  if(r.Speed)html+='<p>'+historyView.speedLabel(r.Speed)+'</p>'
  if(r.Success)html+='<p>'+t('TCP 目标握手成功率','TCP handshake success')+'　<b>'+r.Success+'</b></p>'
  if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{
@@ -35,23 +37,23 @@ function renderSteps(run){
   panelRunID=runID
  }
  if(!run)return
- run.Steps.forEach(step=>{
+ run.Steps.forEach((step,index)=>{
   const report=!run.FilesCleared&&['ok','partial','unavailable'].includes(step.Status)
   const log=!run.FilesCleared&&!['waiting','skipped'].includes(step.Status)
   const key=step.Key
-  let panel=panels.get(key)
+  let panel=panels.get(index)
   if(!panel||panel.interactive!==log){
    panel?.dispose()
-   const next=createPanel(runID,key,log)
+   const next=createPanel(runID,key,step.Variant,log)
    if(panel)panel.root.replaceWith(next.root)
    else $('steps').append(next.root)
-   panels.set(key,next)
+   panels.set(index,next)
    panel=next
   }
-  panel.update(step,report)
+  panel.update(step,report,parameters.stepNote(run,step,index))
  })
 }
-function createPanel(runID,key,interactive){
+function createPanel(runID,key,variant,interactive){
  const root=document.createElement(interactive?'details':'div')
  root.className='step'
  const head=document.createElement(interactive?'summary':'div')
@@ -86,10 +88,10 @@ function createPanel(runID,key,interactive){
    })
   }
  }
- function update(step,available){
+ function update(step,available,note){
   const arrow=interactive?'<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>':''
   const reason=step.Reason?'<small class=reason>'+escapeHTML(step.Reason)+'</small>':''
-  const label=arrow+'<b>'+names[key]+'</b>'+badge(step.Status)+'<small>'+(step.Seconds?step.Seconds+t(' 秒',' s'):'')+'</small>'+reason
+  const label=arrow+'<b>'+names[key]+'</b>'+badge(step.Status)+'<small>'+(step.Seconds?step.Seconds+t(' 秒',' s'):'')+'</small>'+(note?'<small class=reason>'+note+'</small>':'')+reason
   if(lastLabel!==label){head.innerHTML=label;lastLabel=label}
   if(!interactive)return
   hasReport=available
@@ -124,13 +126,14 @@ function createPanel(runID,key,interactive){
   const signal=controller.signal
   try{
    const query=new URLSearchParams({id:runID,key,file})
+   if(variant)query.set('variant',variant)
    const data=await api('file?'+query,undefined,signal)
    if(signal.aborted||!root.open||!root.isConnected)return
    const text=isReport?JSON.parse(data).text:data
    raw.textContent=text?.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'')||t('暂无输出','No output')
    objectURL=URL.createObjectURL(new Blob([data],{type:isReport?'application/json':'text/plain'}))
    download.href=objectURL
-   download.download=runID+'-'+key+'-'+file
+   download.download=runID+'-'+key+(variant?'-'+variant:'')+'-'+file
    download.hidden=false
   }catch(e){
    if(signal.aborted)return

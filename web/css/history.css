@@ -65,7 +65,7 @@
 .historySteps{margin:9px 0;border:1px solid var(--rule);border-radius:9px;background:white}
 .historyStep{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .historyStep b{flex:0 0 106px;font-weight:580}
-.historyStep small:first-of-type{flex:1}
+.historyStep small:first-of-type{flex:1;overflow-wrap:anywhere}
 .historyStep+.historyStep{border-top:1px solid var(--rule)}
 .compareChoices{display:grid;grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);gap:14px;align-items:end;margin:16px 0 22px}
 .compareChoices label{display:grid;gap:6px;font-size:13px}
@@ -86,6 +86,7 @@
 #historyPage h3{margin:14px 0 8px;font-size:15px}
 .compareStep{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;border-top:1px solid var(--rule);padding:10px 0}
 .compareStep span:not(:first-child){justify-self:end;text-align:right}
+.compareStep span:first-child{overflow-wrap:anywhere}
 @container (max-width:830px){
  #historyPage>section{--pad:15px}
  #historyPage .runGrid{grid-template-columns:75px minmax(110px,1.3fr) minmax(86px,.95fr) minmax(144px,1.55fr) 66px 17px;gap:8px}

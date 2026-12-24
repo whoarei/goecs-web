@@ -49,7 +49,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	if r.URL.Path == "/state" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.state)
+		json.NewEncoder(w).Encode(struct {
+			State
+			Fields map[string][]engine.Field
+		}{s.state, engine.Fields})
 		return
 	}
 	if r.Method != "POST" {
@@ -83,16 +86,34 @@ func serveRunFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	http.ServeFile(w, r, filepath.Join(id, k, file))
+	variant := 0
+	if q.Has("variant") {
+		v, err := strconv.ParseUint(q.Get("variant"), 10, 31)
+		if err != nil || v < 2 {
+			http.NotFound(w, r)
+			return
+		}
+		variant = int(v)
+	}
+	http.ServeFile(w, r, filepath.Join(id, engine.StepDir(k, variant), file))
 }
 
 func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 	var p schedule.Plan
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || !p.Valid() {
+	if !decodeInput(w, r, &p) {
+		return
+	}
+	if !p.Valid() {
 		http.Error(w, "请检查项目、时间和间隔", 400)
 		return
 	}
-	if err := s.launch(p.Items, "手动"); err != nil {
+	params, err := p.Params.Snapshot(p.Items, nil, s.state.Defaults)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	p.Params = params
+	if err := s.launch(p.Tests(), "手动"); err != nil {
 		http.Error(w, err.Error(), 409)
 	}
 }
@@ -102,12 +123,22 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		Language string
 		Upload   *bool
 		TimeZone *string
+		Defaults engine.Options
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input) != nil || input.Upload == nil || (input.Language != "zh" && input.Language != "en") {
+	if !decodeInput(w, r, &input) {
+		return
+	}
+	if input.Upload == nil || (input.Language != "zh" && input.Language != "en") {
 		http.Error(w, "Invalid language or upload option", 400)
 		return
 	}
 	next := s.state
+	defaults, err := input.Defaults.ResolveDefaults(next.Defaults)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	next.Defaults = defaults
 	next.Settings.Language, next.Settings.Upload = input.Language, *input.Upload
 	if input.TimeZone != nil {
 		next.Settings.TimeZone = *input.TimeZone

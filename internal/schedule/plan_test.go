@@ -15,7 +15,11 @@ func TestMergedSchedulesAndExpiry(t *testing.T) {
 	}
 	at := time.Date(2026, 12, 24, 22, 0, 0, 0, time.UTC)
 	items, refs, changed := CollectDue(plans, at, time.UTC)
-	if !changed || plans[3].Enabled || plans[3].StartDate != "" || plans[3].Revision != 8 || !slices.Equal(items, []string{"ping", "tcp", "backtrace", "nt3"}) || len(refs) != 2 {
+	var keys []string
+	for _, item := range items {
+		keys = append(keys, item.Key)
+	}
+	if !changed || plans[3].Enabled || plans[3].StartDate != "" || plans[3].Revision != 8 || !slices.Equal(keys, []string{"ping", "tcp", "backtrace", "nt3"}) || len(refs) != 2 {
 		t.Fatal(plans, items, refs)
 	}
 	plans[0].Name = "Changed"

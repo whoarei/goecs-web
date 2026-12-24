@@ -75,19 +75,9 @@ dialog::backdrop{background:#081d2d77}
 #zoneName{display:block;overflow-wrap:anywhere}
 .formPage .checkLine{display:flex;align-items:center;gap:9px;font-weight:600}
 .formPage .confirmUpload{padding:14px;margin-top:16px;border-radius:8px}
-.presets{gap:7px}
-.presets button{font-size:13px;padding:6px 12px}
-.presets button[aria-pressed=true]{color:#066658;border-color:#88cabe;background:#ecfbf7}
-.moduleGroup{margin-top:20px}
-.moduleGroup h3{margin:0 0 9px;font-size:13px;font-weight:600;color:#566d7c}
-.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:8px}
-.checks label{padding:11px;display:flex;align-items:center;gap:9px;border:1px solid var(--rule);border-radius:9px;line-height:1.4;overflow-wrap:anywhere}
-.checks label:hover{border-color:#7fcabc}
-.checks label:has(:checked){color:#066658;border-color:#92cfc3;background:#effbf8}
 .formActions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:4px 0 12px}
 .feedback{margin-right:auto;color:var(--teal);overflow-wrap:anywhere}
 .formActions .primary{padding:9px 22px}
-.countLabel{font-size:13px;font-weight:600;color:var(--teal)}
 #notice{color:#a23a18}
 .empty{text-align:center;padding:38px 0}
 footer{margin:14px 0 32px}
@@ -126,13 +116,10 @@ pre.error{color:#ffccab}
  header .cluster{gap:7px}
  h1{font-size:17px;white-space:nowrap}
  #policy{font-size:11px;text-align:right;white-space:normal}
- .checks{grid-template-columns:repeat(2,minmax(0,1fr))}
- .checks label{padding:10px 8px;gap:6px;font-size:13px}
  .formPage section{padding:16px}
  .zoneField .cluster{flex-basis:100%;justify-content:flex-start}
  .zoneField select{width:100%}
  .formActions .feedback:not(:empty){flex-basis:100%}
- .presets button{padding:5px 9px}
  .cards{grid-template-columns:1fr}
  .card{padding:8px}
  section{padding:14px}

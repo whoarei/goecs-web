@@ -105,11 +105,12 @@ function renderTimeline(view){
  }
  const details=[...grouped.values()].map(slots=>{
   const plans=slots[0].plans,last=plans.at(-1)
-  const keys=plans.flatMap(p=>p.Items),unique=[...new Set(keys)]
-  const removed=keys.length-unique.length
+  const tests=plans.flatMap(p=>p.Items.map(k=>[parameters.signature(k,p.Params?.[k]),parameters.describe(k,p.Params?.[k])]))
+  const unique=[...new Map(tests).values()]
+  const removed=tests.length-unique.length
   return '<div class="row mergeDetail"><div><b>'+plans.map(p=>escapeHTML(p.Name)).join(' + ')+'</b><small>'+slotTimes(slots,6)+' · '+
    t('每次合并为 '+unique.length+' 项',unique.length+' tests per run')+(removed?t('，去掉 '+removed+' 个重复项',' · '+removed+' duplicates removed'):'')+
-   '</small><small>'+unique.map(k=>names[k]).join(t('、',', '))+'</small></div><button data-op="shift" data-id="'+escapeHTML(last.ID)+'">'+
+   '</small><small>'+escapeHTML(unique.join(t('、',', ')))+'</small></div><button data-op="shift" data-id="'+escapeHTML(last.ID)+'">'+
    t('将「'+escapeHTML(last.Name)+'」推迟 5 分钟','Shift “'+escapeHTML(last.Name)+'” by 5 min')+planIcon('arrow')+'</button></div>'
  }).join('')
  $('mergeInfo').innerHTML='<button class=mergeButton data-op=merge aria-expanded="'+showMerge+'"><span><i></i>'+slotTimes(shared)+t(' 有计划同时触发',' · simultaneous triggers')+'</span><span>'+
@@ -220,6 +221,7 @@ function planError(e){
  if(code==='invalid_time_zone')return t('服务器不支持此时区，请选择其他时区。','Unsupported time zone. Choose another.')
  if(code==='plan_changed')return t('计划已变化，请返回列表查看最新状态。','The schedule changed. Return to the list for the latest version.')
  if(code==='invalid_plan')return t('请检查计划名称、项目、时间和间隔。','Check the name, tests, times and interval.')
+ if(code==='invalid_params')return t('测评参数无效，请检查选项及数值范围。','Check the test options and numeric ranges.')
  if(code==='save_failed')return t('保存失败，请检查磁盘空间和权限。','Save failed. Check disk space and permissions.')
  return e.message
 }
@@ -410,5 +412,5 @@ function updateWindowPreview(){
  if($('windowPreview').textContent!==preview)$('windowPreview').textContent=preview
  syncPlanName(win)
  previewOverlaps(error,win)
- $('savePlan').disabled=!!error
+ $('savePlan').disabled=!!error||!itemsOf(formPages.schedule).length
 }

@@ -20,6 +20,12 @@ const (
 type Step struct {
 	Key, Status, Reason string
 	Seconds             int
+	Params              engine.Params `json:",omitempty"`
+	Variant             int           `json:",omitempty"`
+	// Additional results when the same test ran with different parameters.
+	Speed   *engine.SpeedStats          `json:",omitempty"`
+	Ping    map[string]engine.PingStats `json:",omitempty"`
+	Success string                      `json:",omitempty"`
 }
 
 type Run struct {
@@ -36,6 +42,7 @@ type Run struct {
 
 type State struct {
 	Settings Settings
+	Defaults engine.Options
 	Plans    []schedule.Plan
 	Runs     []*Run
 }
@@ -49,7 +56,12 @@ type Settings struct {
 func (s *server) restore() error {
 	b, err := os.ReadFile(stateFile)
 	if os.IsNotExist(err) {
+		defaults, err := engine.Options(nil).ResolveDefaults(nil)
+		if err != nil {
+			return err
+		}
 		s.state = State{
+			Defaults: defaults,
 			Plans:    []schedule.Plan{},
 			Settings: Settings{Language: "zh", TimeZone: schedule.DefaultTimeZone},
 		}
@@ -101,6 +113,11 @@ func loadState(b []byte) (State, error) {
 	if _, err := schedule.LoadZone(next.Settings.TimeZone); err != nil {
 		return State{}, err
 	}
+	defaults, err := next.Defaults.ResolveDefaults(nil)
+	if err != nil {
+		return State{}, err
+	}
+	next.Defaults = defaults
 	if err := next.loadPlans(stored.Plan); err != nil {
 		return State{}, err
 	}
@@ -141,11 +158,18 @@ func (s *State) loadPlans(legacy *schedule.Plan) error {
 		s.Plans = append(s.Plans, p)
 	}
 	seen := make(map[string]bool, len(s.Plans))
-	for _, p := range s.Plans {
+	for i, p := range s.Plans {
 		if p.ID == "" || seen[p.ID] || p.Revision == 0 || !p.ValidSchedule() {
 			return fmt.Errorf("invalid schedule")
 		}
 		seen[p.ID] = true
+		// Legacy plans ran with the built-in parameters, regardless of any
+		// global defaults configured after the upgrade.
+		params, err := p.Params.Snapshot(p.Items, nil, nil)
+		if err != nil {
+			return err
+		}
+		s.Plans[i].Params = params
 		if p.Enabled && p.Continuous() {
 			if _, err := time.Parse(time.DateOnly, p.StartDate); err != nil {
 				return err

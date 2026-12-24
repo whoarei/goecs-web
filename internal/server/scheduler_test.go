@@ -13,6 +13,9 @@ func TestScheduleTickOnceEvenWhenBusy(t *testing.T) {
 	s := historyFixture(t)
 	s.state.Runs = nil
 	s.state.Plans = append(s.state.Plans, schedule.Plan{ID: "second", Name: "Overlap", Revision: 1, Items: []string{"ping", "tcp"}, Start: "18:00", End: "22:00", Interval: 30, Enabled: true})
+	if err := s.state.loadPlans(nil); err != nil {
+		t.Fatal(err)
+	}
 
 	at := time.Date(2026, 12, 24, 18, 0, 0, 0, time.UTC)
 	s.state.Settings.TimeZone = "UTC"

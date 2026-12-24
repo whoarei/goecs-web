@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ type Plan struct {
 	AutoName        bool `json:",omitempty"`
 	Revision        uint64
 	Items           []string
+	Params          engine.Options `json:",omitempty"`
 	Start, End      string
 	DurationMinutes int64  `json:",omitempty"`
 	Unlimited       bool   `json:",omitempty"`
@@ -28,6 +30,15 @@ type Plan struct {
 type Ref struct {
 	ID, Name string
 	Items    []string
+	Steps    []int `json:",omitempty"` // zero-based indexes parallel to Items
+}
+
+func (p Plan) Tests() []engine.Test {
+	tests := make([]engine.Test, 0, len(p.Items))
+	for _, key := range p.Items {
+		tests = append(tests, engine.Test{Key: key, Params: maps.Clone(p.Params[key])})
+	}
+	return tests
 }
 
 // Valid permits manual runs and legacy drafts without a time window.
@@ -56,7 +67,7 @@ func (p Plan) validItems() bool {
 
 // CollectDue disables expired plans and merges due modules in first-appearance order.
 // Each reference is a snapshot independent of later plan edits.
-func CollectDue(plans []Plan, at time.Time, zone *time.Location) (items []string, refs []Ref, changed bool) {
+func CollectDue(plans []Plan, at time.Time, zone *time.Location) (items []engine.Test, refs []Ref, changed bool) {
 	for i := range plans {
 		p := &plans[i]
 		due, expired := p.timing(at, zone)
@@ -68,12 +79,18 @@ func CollectDue(plans []Plan, at time.Time, zone *time.Location) (items []string
 		if !due {
 			continue
 		}
-		refs = append(refs, Ref{ID: p.ID, Name: p.Name, Items: slices.Clone(p.Items)})
-		for _, key := range p.Items {
-			if !slices.Contains(items, key) {
-				items = append(items, key)
+		ref := Ref{ID: p.ID, Name: p.Name, Items: slices.Clone(p.Items)}
+		for _, test := range p.Tests() {
+			index := slices.IndexFunc(items, func(other engine.Test) bool {
+				return test.Key == other.Key && maps.Equal(test.Params, other.Params)
+			})
+			if index < 0 {
+				index = len(items)
+				items = append(items, test)
 			}
+			ref.Steps = append(ref.Steps, index)
 		}
+		refs = append(refs, ref)
 	}
 	return
 }
