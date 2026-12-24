@@ -406,7 +406,10 @@
   "reason": {
     "step_timeout": "15분 초과",
     "invalid_report": "유효한 JSON 보고서가 생성되지 않았습니다",
-    "missing_result": "해당 테스트 결과가 없습니다"
+    "missing_result": "해당 테스트 결과가 없습니다",
+    "network_unavailable": "네트워크 사전 확인 실패",
+    "dns_unavailable": "DNS 조회 불가",
+    "dns_unreachable": "암호화 DNS 서비스에 연결할 수 없음"
   },
   "status": {
     "ok": "완료",
@@ -512,5 +515,14 @@
     "hint": "각 그룹에서 여러 항목을 선택할 수 있습니다. 통계 설정을 바꿔도 측정 횟수는 늘어나지 않습니다.",
     "units": "다운로드 및 업로드 속도(Mbps) · 괄호 안은 유효 노드 수",
     "traffic": "측정 중 인터페이스 트래픽(기타 트래픽 포함) · 수신 {{rx}} MB · 송신 {{tx}} MB · 합계 {{total}} MB"
+  },
+  "retry": {
+    "wait": "네트워크 사전 확인 실패. 10초 후 재시도 ({{number}}/2)",
+    "running": "재시도 중 ({{number}}/2)",
+    "recovered": "{{number}}회 재시도 후 복구",
+    "done": "{{number}}회 재시도함",
+    "issues": "오류 {{number}}건",
+    "latest": "이 시간대의 오류 {{number}}건 중 가장 최근 오류",
+    "noReading": "유효한 측정값 없음"
   }
 }

@@ -23,6 +23,9 @@ type Step struct {
 	Params              engine.Params            `json:",omitempty"`
 	Variant             int                      `json:",omitempty"`
 	Traffic             *engine.InterfaceTraffic `json:",omitempty"`
+	Failure             *engine.Failure          `json:",omitempty"`
+	Retries             int                      `json:",omitempty"`
+	RetryPending        bool                     `json:",omitempty"`
 	// Additional results when the same test ran with different parameters.
 	Speed   *engine.SpeedStats          `json:",omitempty"`
 	Ping    map[string]engine.PingStats `json:",omitempty"`
@@ -77,6 +80,13 @@ func (s *server) restore() error {
 	}
 	for _, r := range next.Runs {
 		backfillSpeed(r)
+		for i := range r.Steps {
+			step := &r.Steps[i]
+			step.RetryPending = false
+			if !r.FilesCleared && step.Failure == nil && engine.PrecheckFailed(step.Key, step.Status, step.Reason) {
+				step.Failure = engine.ReadFailure(r.ID, step.Key, step.Variant)
+			}
+		}
 		if r.Status != "running" {
 			continue
 		}

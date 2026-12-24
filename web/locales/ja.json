@@ -406,7 +406,10 @@
   "reason": {
     "step_timeout": "15 分を超えました",
     "invalid_report": "有効な JSON レポートが生成されませんでした",
-    "missing_result": "対応するテスト結果がありません"
+    "missing_result": "対応するテスト結果がありません",
+    "network_unavailable": "ネットワークの事前確認に失敗",
+    "dns_unavailable": "DNS 名前解決を利用できません",
+    "dns_unreachable": "暗号化 DNS サービスに接続できません"
   },
   "status": {
     "ok": "完了",
@@ -512,5 +515,14 @@
     "hint": "各グループで複数選択できます。集計方法を変えても測定回数は増えません。",
     "units": "下り・上り速度（Mbps） · 括弧内は有効ノード数",
     "traffic": "測定中のインターフェース通信量（他の通信を含む） · 受信 {{rx}} MB · 送信 {{tx}} MB · 合計 {{total}} MB"
+  },
+  "retry": {
+    "wait": "ネットワークの事前確認に失敗。10 秒後に再試行（{{number}}/2）",
+    "running": "再試行中（{{number}}/2）",
+    "recovered": "{{number}} 回の再試行で復旧",
+    "done": "{{number}} 回再試行済み",
+    "issues": "異常 {{number}} 件",
+    "latest": "この時間帯の異常 {{number}} 件のうち直近の 1 件",
+    "noReading": "有効な測定値がありません"
   }
 }

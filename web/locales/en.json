@@ -425,7 +425,10 @@
   "reason": {
     "step_timeout": "Exceeded the 15-minute limit",
     "invalid_report": "No valid JSON report was generated",
-    "missing_result": "No matching test result was found"
+    "missing_result": "No matching test result was found",
+    "network_unavailable": "Network precheck failed",
+    "dns_unavailable": "DNS resolution unavailable",
+    "dns_unreachable": "Encrypted DNS endpoint unreachable"
   },
   "status": {
     "ok": "Completed",
@@ -531,5 +534,14 @@
     "hint": "Choose one or more in each group. These choices change the summary without running extra tests.",
     "units": "Download and upload in Mbps · Valid node count in parentheses",
     "traffic": "Interface traffic during test (includes other traffic) · Received {{rx}} MB · Sent {{tx}} MB · Total {{total}} MB"
+  },
+  "retry": {
+    "wait": "Network precheck failed. Retrying in 10 seconds ({{number}}/2)",
+    "running": "Retrying ({{number}}/2)",
+    "recovered": "Recovered after retry {{number}}",
+    "done": "Retries attempted · {{number}}",
+    "issues": "Issues · {{number}}",
+    "latest": "Issues this hour · {{number}}. Showing the latest",
+    "noReading": "No valid readings"
   }
 }

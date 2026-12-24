@@ -104,7 +104,7 @@ func TestTranslationReferences(t *testing.T) {
 	for group, keys := range map[string]string{
 		"test":   "basic backtrace security email web tgdc",
 		"status": "ok running partial skipped waiting error timeout unavailable interrupted canceled",
-		"reason": "step_timeout invalid_report missing_result",
+		"reason": "step_timeout invalid_report missing_result network_unavailable dns_unavailable dns_unreachable",
 		"error":  "request invalid_run invalid_settings invalid_params invalid_plan invalid_time_zone plan_changed run_in_progress start_failed save_failed login_required forbidden post_required",
 		"region": "tw hk jp kr na sa eu af oc",
 	} {

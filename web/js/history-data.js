@@ -101,6 +101,9 @@ const historyData=(()=>{
   if(!Array.isArray(r.Steps)||!r.Steps.length||!r.Steps.every(s=>
    object(s)&&string(s.Key)&&Object.hasOwn(tests,s.Key)&&(isDone(s)||s.Status==='skipped')&&
    count(s.Seconds)&&validMetrics(s)&&(s.Reason==null||string(s.Reason))&&
+   (s.RetryPending==null||s.RetryPending===false)&&(s.Retries==null||count(s.Retries)&&s.Retries<=2)&&
+   (s.Failure==null||object(s.Failure)&&(s.Failure.At==null||validTime(s.Failure.At))&&
+    (s.Failure.DNS==null||['dns_unavailable','dns_unreachable'].includes(s.Failure.DNS)))&&
    (s.Variant==null||count(s.Variant))&&(s.Params==null||object(s.Params)&&Object.values(s.Params).every(string))&&
    (s.Key!=='speed'||validSpeedParams(s.Params))&&
    (s.Traffic==null||object(s.Traffic)&&count(s.Traffic.RX)&&count(s.Traffic.TX))))return false
@@ -134,12 +137,34 @@ const historyData=(()=>{
   if(!n)return {n:0,min:null,max:null,mean:null,median:null}
   return {n,min:a[0],max:a[n-1],mean:a.reduce((sum,v)=>sum+v,0)/n,median:(a[(n-1)>>1]+a[n>>1])/2}
  }
+ // Match the measurement that supplies the chart. A different test failing,
+ // a node missing from a successful test or a skipped run is not a failure.
+ function trendIssue(run,key){
+  if(!['ping','tcp','speed'].includes(key))return null
+  const step=run.Steps?.find(s=>s.Key===key&&(key!=='ping'||s.Params?.['ping-scope']!=='international'))
+  if(!step)return null
+  const failed=issues.includes(step.Status)
+  if(!failed&&step.Status!=='ok')return null
+  if(!failed){
+   if(key==='speed'&&Object.values(run.Speed?.Nodes||{}).some(p=>p.Download||p.Upload))return null
+   if(key==='ping'&&Object.values(run.Ping||{}).some(p=>p.Count))return null
+   if(key==='tcp'&&tcp(run)!=null)return null
+  }
+  return {start:run.Start,step,failed,count:1}
+ }
  // Group by the shared local clock, even when a DST transition repeats an hour.
  // Keep all 24 positions so missing hours break the line.
- function hourly(runs,series,clock){
+ function hourly(runs,series,clock,metric){
   const buckets=Array.from({length:24},()=>[])
   for(const r of runs)buckets[Number(clock.time(new Date(r.Start)).slice(11,13))].push(r)
-  return buckets.map((items,hour)=>({hour,n:items.length,readings:series.map(s=>stats(items.map(s.get)))}))
+  return buckets.map((items,hour)=>{
+   const bucket={hour,n:items.length,readings:series.map(s=>stats(items.map(s.get)))}
+   if(metric)for(const item of items){
+    const issue=trendIssue(item,metric)
+    if(issue)bucket.issue={...issue,count:(bucket.issue?.count||0)+1}
+   }
+   return bucket
+  })
  }
  function outcomes(runs){
   const rows=new Map()
@@ -154,7 +179,7 @@ const historyData=(()=>{
   return rows
  }
  return {maxBytes,isIssue,isDone,sourceIDs,latency,tcp,duration,encode,decode,stats,hourly,outcomes,
-  dimensions,metrics,nodeGroup,bandwidth,speedViews}
+  dimensions,metrics,nodeGroup,bandwidth,speedViews,trendIssue}
 })()
 
 if(typeof module!=='undefined')module.exports=historyData

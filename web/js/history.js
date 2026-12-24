@@ -166,10 +166,10 @@ const historyView=(()=>{
  function stepSummary(r){
   return r.Steps.map((s,i)=>{
    const metrics=s.Variant?s:r
-   let info=esc(stepReason(s.Reason))
+   let info=esc(stepDiagnostic(s))
    if(!info&&s.Key==='ping'&&metrics.Ping&&s.Params?.['ping-scope']!=='international')info=ops.map(op=>carrier(op)+' '+num(netValue(metrics,op,'P50'))+' / '+num(netValue(metrics,op,'P95'))).join(' · ')+' (P50 / P95 ms)'
    if(!info&&s.Key==='tcp'&&metrics.Success)info=t('metric.handshake')+' '+esc(metrics.Success)
-   info=[parameters.stepNote(r,s,i),info].filter(Boolean).join('<br>')
+   info=[parameters.stepNote(r,s,i),info,esc(retryNote(s))].filter(Boolean).join('<br>')
    const report=s.Key==='speed'?speedView.report(r,i):''
    return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?t('time.seconds',{value:s.Seconds}):'')+'</small>'+badge(s.Status)+'</div>'+report
   }).join('')
@@ -264,13 +264,22 @@ const historyView=(()=>{
   renderList()
  }
 
+ function issueText({start,step,failed,count}){
+  const at=displayClock.time(new Date(step.Failure?.At||start))
+  const title=names[step.Key]+' · '+at
+  const cause=failed?stepDiagnostic(step)||statusLabel(step.Status):t('retry.noReading')
+  const reason=[count>1?t('retry.latest',{number:count}):'',cause,retryNote(step)].filter(Boolean).join(' · ')
+  return {title,reason}
+ }
  // Charts share scales, gap handling and keyboard/pointer inspection. Analysis
  // can supply a wider plot and labels for hourly buckets instead of run times.
  function graph(host,runs,series,unit,caption,empty,options={}){
   const {width=532,height=188,tick=stamp,describe,detail}=options
   const values=series.map(s=>runs.map(s.get))
   const last=runs.findLastIndex((_,i)=>values.some(row=>row[i]!=null))
-  if(last<0){
+  const issues=runs.map(r=>options.issue?.(r))
+  const failures=issues.reduce((n,issue)=>n+(issue?.count||0),0)
+  if(last<0&&!failures){
    host.innerHTML='<p class="empty muted">'+esc(empty)+'</p>'
    return
   }
@@ -279,12 +288,12 @@ const historyView=(()=>{
   const unitStep=10**Math.floor(Math.log10(max/4))
   const step=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>4*n*unitStep>=max)
   const top=unit==='%'?100:step*unitStep*4
-  const margin=width<480?40:52,left=margin,right=width-margin,bottom=height-36
+  const margin=width<480?40:52,left=margin,right=width-margin,bottom=height-36-(failures?16:0)
   const x=i=>runs.length===1?width/2:Math.round((left+(right-left)*i/(runs.length-1))*100)/100
   const y=v=>Math.round((bottom-(bottom-18)*v/top)*100)/100
   const fmt=n=>n==null?'—':(unit==='Mbps'?speedValue(n):Number(n.toFixed(2)))+(unit==='%'?'':' ')+unit
   let svg='<svg class="trendPlot" role=slider tabindex="0" aria-label="'+esc(caption)+'" aria-valuemin="1" aria-valuemax="'+runs.length+'" viewBox="0 0 '+width+' '+height+'">'
-  for(let i=0;i<=4;i++){
+  for(let i=0;last>=0&&i<=4;i++){
    const v=top*i/4
    svg+='<path stroke="#e3ebef" d="M'+left+' '+y(v)+'H'+right+'"/><text x="'+(left-8)+'" y="'+(y(v)+4)+'" text-anchor=end>'+Number(v.toFixed(3))+'</text>'
   }
@@ -299,6 +308,19 @@ const historyView=(()=>{
    })
    svg+='<path fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="'+path+'"/>'+dots
   })
+  if(last<0)svg+='<text x="'+width/2+'" y="'+bottom/2+'" text-anchor="middle">'+esc(t('analysis.noReadings'))+'</text>'
+  // Draw failures in a separate lane below the zero gridline. No data value
+  // is synthesized and the path above remains broken at a missing reading.
+  const spacing=(right-left)/Math.max(1,runs.length-1)
+  const dense=spacing<12
+  const hit=Math.min(spacing,22),barWidth=Math.min(spacing,5)
+  issues.forEach((issue,i)=>{
+   if(!issue)return
+   svg+='<g class="trendFault" data-index="'+i+'" aria-hidden="true" transform="translate('+x(i)+' '+(bottom+11)+')">'+
+    '<rect x="'+(-hit/2)+'" y="-9" width="'+hit+'" height="18" fill="transparent"/>'+
+    (dense?'<rect x="'+(-barWidth/2)+'" y="-5" width="'+barWidth+'" height="10" rx="2" fill="currentColor"/>':
+     '<circle r="7" fill="currentColor"/><path d="M0 -3.5V0 M0 3v.1" stroke="white" stroke-linecap="round" stroke-width="1.8"/>')+'</g>'
+  })
   const count=Math.min(runs.length,runs.length<5?2:Math.max(2,Math.floor(width/150)))
   const ticks=options.ticks||Array.from({length:count},(_,i)=>count===1?0:Math.round(i*(runs.length-1)/(count-1)))
   for(const i of ticks){
@@ -308,8 +330,10 @@ const historyView=(()=>{
   svg+='<g class="readoutLine" pointer-events="none" visibility="hidden"><path d="M0 15V'+(bottom+1)+'" stroke="#617687" stroke-dasharray="3 3"/>'+
    series.map(s=>'<circle fill="'+s.color+'" r="5"/>').join('')+'</g>'
   const legend=series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.label)+' <b></b></span>').join('')
-  host.innerHTML=(describe?'':'<p class=muted>'+esc(caption)+'</p>')+'<div class=trendChart>'+svg+'</svg></div><div class=trendLegend>'+legend+'</div><small class=trendTime></small>'
-  const chart=host.querySelector('svg'),labels=host.querySelectorAll('b'),when=host.querySelector('.trendTime'),line=host.querySelector('.readoutLine')
+  const warning=failures?'<span class=trendFaultKey>'+esc(t('retry.issues',{number:failures}))+'</span>':''
+  host.innerHTML=(describe?'':'<p class=muted>'+esc(caption)+'</p>')+'<div class=trendChart>'+svg+'</svg><div class=trendTooltip hidden><strong></strong><span></span></div></div><div class=trendLegend>'+legend+warning+'</div><small class=trendTime></small>'
+  const chart=host.querySelector('svg'),labels=host.querySelectorAll('.trendLegend b'),when=host.querySelector('.trendTime'),line=host.querySelector('.readoutLine')
+  const tip=host.querySelector('.trendTooltip')
   let current=0
   function showAt(i,active=true){
    current=Math.max(0,Math.min(runs.length-1,i))
@@ -323,11 +347,27 @@ const historyView=(()=>{
     if(v!=null)dot.setAttribute('cy',y(v))
     b.textContent=fmt(v)+(detail?detail(r,j):'')
    })
+   const problem=issues[current]&&issueText(issues[current])
+   tip.hidden=!problem||!active
+   if(problem){
+    if(!active)when.textContent+=' · '+problem.reason
+    if(active){
+     const pct=x(current)/width*100
+     tip.style.left=pct+'%'
+     tip.style.transform='translateX(-'+pct+'%)'
+     tip.querySelector('strong').textContent=problem.title
+     tip.querySelector('span').textContent=problem.reason
+    }
+   }
+   when.classList.toggle('hasFault',!!problem)
    chart.setAttribute('aria-valuenow',current+1)
-   chart.setAttribute('aria-valuetext',[when.textContent,...series.map((s,j)=>s.label+' '+labels[j].textContent)].join(', '))
+   const accessible=problem&&active?[when.textContent,problem.title,problem.reason]:[when.textContent]
+   chart.setAttribute('aria-valuetext',[...accessible,...series.map((s,j)=>s.label+' '+labels[j].textContent)].join(', '))
    options.onSample?.(r)
   }
   chart.onpointermove=chart.onpointerdown=event=>{
+   const marker=event.target.closest('.trendFault')
+   if(marker){showAt(Number(marker.dataset.index));return}
    const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(chart.getScreenCTM().inverse())
    showAt(Math.round((point.x-left)/(right-left)*(runs.length-1)))
   }
@@ -335,16 +375,20 @@ const historyView=(()=>{
    const next={ArrowRight:current+1,ArrowLeft:current-1,Home:0,End:runs.length-1}[e.key]
    if(next!=null){e.preventDefault();showAt(next)}
   }
-  if(!describe)chart.onpointerleave=()=>showAt(runs.length-1,false)
-  const initial=Number.isInteger(options.selectedPoint)?options.selectedPoint:last
+  chart.onpointerleave=event=>{
+   if(event.pointerType==='touch')return
+   if(describe)tip.hidden=true
+   else showAt(runs.length-1,false)
+  }
+  const initial=Number.isInteger(options.selectedPoint)?options.selectedPoint:last>=0?last:issues.findLastIndex(Boolean)
   showAt(describe?initial:runs.length-1,!!describe)
  }
  function drawTrends(){
-  const ping=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
+  const ping=state.Runs.filter(r=>r.Ping||historyData.trendIssue(r,'ping')).slice(0,36).reverse()
   graph($('trend'),ping,ops.map((op,i)=>({label:carrier(op),color:colors[i],get:r=>netValue(r,op,'P50')})),'ms',
    t('metric.pingTrend',{count:ping.length}),
-   t('metric.noPing'))
-  const runs=state.Runs.filter(r=>r.Speed||r.Steps.some(s=>s.Key==='speed'&&['ok','partial','error','timeout','unavailable'].includes(s.Status))).slice(0,36).reverse()
+   t('metric.noPing'),{issue:r=>historyData.trendIssue(r,'ping')})
+  const runs=state.Runs.filter(r=>r.Speed||historyData.trendIssue(r,'speed')).slice(0,36).reverse()
   $('speedControls').hidden=!runs.length
   speedView.filters('speed',runs,state.Defaults.speed,drawTrends)
   const {point,caption}=speedView.selection('speed')
@@ -354,7 +398,7 @@ const historyView=(()=>{
   ]
   graph($('speedTrend'),runs,series,'Mbps',
    caption+' · '+t('metric.speedTrend',{count:runs.length}),
-   t(runs.length?'analysis.noReadings':'metric.noSpeed'))
+   t(runs.length?'analysis.noReadings':'metric.noSpeed'),{issue:r=>historyData.trendIssue(r,'speed')})
  }
 
  function init(){

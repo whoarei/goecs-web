@@ -223,11 +223,12 @@ const analysisView=(()=>{
    t('analysis.chronological')
   $('analysisNote').textContent=caption+' · '+note
   const hourLabel=b=>String(b.hour).padStart(2,'0')+':00'
-  const samples=hourly?historyData.hourly(runs,series,displayClock):runs
+  const samples=hourly?historyData.hourly(runs,series,displayClock,metric):runs
   const lines=hourly?series.map((s,i)=>({...s,get:b=>b.readings[i].median})):series
   chartWidth=host.clientWidth
   historyView.graph(host,samples,lines,unit,caption,t('analysis.noReadings'),{
    selectedPoint,
+   issue:hourly?b=>b.issue:r=>historyData.trendIssue(r,metric),
    width:Math.max(260,chartWidth),height:chartWidth>600?252:206,
    ticks:hourly?(chartWidth>=540?[0,4,8,12,16,20,23]:[0,6,12,18,23]):undefined,
    onSample:hourly?null:showSample,
@@ -289,7 +290,8 @@ const analysisView=(()=>{
   const available=[]
   for(const button of seriesButtons()){
    const key=button.dataset.series
-   const valid=key==='speed'?runs.some(r=>r.Speed):key==='duration'||seriesFor(key).some(s=>runs.some(r=>s.get(r)!=null))
+   const valid=key==='duration'||runs.some(r=>historyData.trendIssue(r,key))||
+    (key==='speed'?runs.some(r=>r.Speed):seriesFor(key).some(s=>runs.some(r=>s.get(r)!=null)))
    button.disabled=!valid
    if(valid)available.push(key)
   }

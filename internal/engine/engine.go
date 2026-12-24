@@ -21,6 +21,8 @@ type Runner struct {
 	Language string
 	Upload   bool
 	Params   Params
+	// Called with the next retry number while waiting and again at launch.
+	OnRetry func(number int, waiting bool)
 }
 
 func (r Runner) flags(key string) []string {

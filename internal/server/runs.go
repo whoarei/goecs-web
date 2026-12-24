@@ -65,12 +65,23 @@ func (s *server) execute(ctx context.Context, r *Run) {
 		s.mu.Unlock()
 		start := time.Now()
 		runner.Params = st.Params
+		runner.OnRetry = func(number int, waiting bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			st.RetryPending = waiting
+			if !waiting {
+				st.Retries = number
+			}
+			s.persist()
+		}
 		result := runner.Measure(ctx, r.ID, st.Key, st.Variant)
 
 		s.mu.Lock()
 		st.Seconds = int(time.Since(start).Seconds())
 		st.Status = result.Status
 		st.Reason = result.Reason
+		st.Failure = result.Failure
+		st.RetryPending = false
 		st.Traffic = result.Traffic
 		// Keep one stable trend point per run. International Ping never
 		// contributes carrier readings. Extra variants keep their own values.

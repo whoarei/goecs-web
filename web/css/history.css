@@ -35,6 +35,14 @@
 .trendLegend b{font-weight:600;font-variant-numeric:tabular-nums}
 .trendLegend i,.baseColor:before,.testColor:before,.runHead .historyNetworks span:before{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
 .trendTime{display:block;margin-top:5px}
+.trendChart{position:relative}
+.trendFault{color:#c63628;cursor:help}
+.trendFaultKey,.trendTime.hasFault{color:#ad3025}
+.trendFaultKey::before{content:"!";display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#c63628;color:white;font:bold 11px/1 system-ui}
+.trendTooltip{position:absolute;z-index:2;bottom:32%;max-width:min(100%,310px);width:max-content;padding:8px 12px;color:#8b2d22;background:#fff6f3;border:1px solid #efc1b8;border-radius:8px;box-shadow:0 3px 8px #66251415;font-size:13px;line-height:1.45;pointer-events:none;overflow-wrap:anywhere}
+.trendTooltip strong{display:block}
+.trendTooltip span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.trendTime{overflow-wrap:anywhere}
 #runOverview,#historyPage{overflow-wrap:anywhere}
 #historyPage{container-type:inline-size;--pad:20px;font-variant-numeric:tabular-nums}
 #historyPage button{display:inline-flex;align-items:center;justify-content:center;gap:6px}

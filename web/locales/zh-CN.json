@@ -406,7 +406,10 @@
   "reason": {
     "step_timeout": "超过 15 分钟",
     "invalid_report": "未生成有效 JSON 报告",
-    "missing_result": "未找到对应测评结果"
+    "missing_result": "未找到对应测评结果",
+    "network_unavailable": "网络预检失败",
+    "dns_unavailable": "DNS 解析不可用",
+    "dns_unreachable": "加密 DNS 服务无法连接"
   },
   "status": {
     "ok": "完成",
@@ -512,5 +515,14 @@
     "hint": "每组可多选。统计选项只影响结果展示，不增加测速次数。",
     "units": "上下行速率（Mbps） · 括号内为有效节点数",
     "traffic": "测速期间网卡流量（含同期其他流量） · 接收 {{rx}} MB · 发送 {{tx}} MB · 合计 {{total}} MB"
+  },
+  "retry": {
+    "wait": "网络预检失败，等待 10 秒后重试（{{number}}/2）",
+    "running": "正在重试（{{number}}/2）",
+    "recovered": "重试 {{number}} 次后恢复",
+    "done": "已重试 {{number}} 次",
+    "issues": "异常 {{number}} 次",
+    "latest": "本时段有 {{number}} 次异常，显示最近一次",
+    "noReading": "未取得有效读数"
   }
 }

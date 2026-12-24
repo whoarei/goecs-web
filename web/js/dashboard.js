@@ -90,7 +90,8 @@ function createPanel(runID,key,variant,interactive){
  }
  function update(step,available,note){
   const arrow=interactive?'<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>':''
-  const reason=step.Reason?'<small class=reason>'+escapeHTML(stepReason(step.Reason))+'</small>':''
+  const detail=[stepDiagnostic(step),retryNote(step)].filter(Boolean).join(' · ')
+  const reason=detail?'<small class=reason>'+escapeHTML(detail)+'</small>':''
   const label=arrow+'<b>'+names[key]+'</b>'+badge(step.Status)+'<small>'+(step.Seconds?t('time.seconds',{value:step.Seconds}):'')+'</small>'+(note?'<small class=reason>'+note+'</small>':'')+reason
   if(lastLabel!==label){head.innerHTML=label;lastLabel=label}
   if(!interactive)return

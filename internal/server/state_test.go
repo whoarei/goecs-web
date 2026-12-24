@@ -48,6 +48,39 @@ func TestRestore(t *testing.T) {
 	}
 }
 
+func TestLegacyPrecheckDetails(t *testing.T) {
+	s := newTestServer(t)
+	if err := os.MkdirAll("7/speed", 0700); err != nil {
+		t.Fatal(err)
+	}
+	const report = `{"finished_at":"2026-12-24T12:19:15Z","dns":{"active":"unavailable","reason":"encrypted DNS endpoint unreachable"},"sections":[{"name":"speed","enabled":true,"status":"unavailable","reason":"network unavailable"}]}`
+	if err := os.WriteFile("7/speed/report.json", []byte(report), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const legacy = `{"Plans":[],"Runs":[{"ID":"7","Status":"partial","Steps":[{"Key":"speed","Status":"unavailable","Reason":"network unavailable"}]},{"ID":"6","Status":"running","Steps":[{"Key":"tcp","Status":"running","RetryPending":true}]}]}`
+	if err := os.WriteFile(stateFile, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.restore(); err != nil {
+		t.Fatal(err)
+	}
+	step := s.state.Runs[0].Steps[0]
+	if step.Failure == nil || step.Failure.DNS != "dns_unreachable" || step.Failure.At.Second() != 15 || step.Retries != 0 || s.state.Runs[0].Speed != nil {
+		t.Fatal(step)
+	}
+	interrupted := s.state.Runs[1].Steps[0]
+	if interrupted.RetryPending || interrupted.Status != "interrupted" {
+		t.Fatal(interrupted)
+	}
+	s.cleanupPost(t, `{"Mode":"files","IDs":["7"],"Confirm":true}`, 200)
+	if err := s.restore(); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s.state.Runs[0].Steps[0], step) {
+		t.Fatal("lost precheck details after cleanup")
+	}
+}
+
 func TestScheduleMigration(t *testing.T) {
 	for _, tc := range []struct {
 		body string

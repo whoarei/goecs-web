@@ -53,8 +53,20 @@ const carrier=o=>carriers[o]
 // belong to the engine or OS and are shown verbatim as escaped text.
 const legacyReasons=new Map([['超过 15 分钟','step_timeout'],['未生成有效 JSON 报告','invalid_report'],['未找到对应测评结果','missing_result']])
 function stepReason(reason){
+ if(reason?.trim().toLowerCase()==='network unavailable')return t('reason.network_unavailable')
  const key=legacyReasons.get(reason)||reason
  return Object.hasOwn(reasons,key)?reasons[key]:reason||''
+}
+function stepDiagnostic(step){
+ const dns=step.Failure?.DNS
+ const detail=dns==='dns_unreachable'||dns==='dns_unavailable'?stepReason(dns):''
+ return [stepReason(step.Reason),detail].filter(Boolean).join(' · ')
+}
+function retryNote(step){
+ if(step.RetryPending)return t('retry.wait',{number:(step.Retries||0)+1})
+ if(!step.Retries)return ''
+ if(step.Status==='running')return t('retry.running',{number:step.Retries})
+ return t(step.Status==='ok'?'retry.recovered':'retry.done',{number:step.Retries})
 }
 function apiError(e){
  const code=e.message.trim()

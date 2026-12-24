@@ -22,6 +22,48 @@ function sample(){
 const encode=rows=>data.encode(rows,'Asia/Shanghai')
 const decode=value=>data.decode(JSON.stringify(value),tests)
 
+test('gap markers reflect the plotted test, not other issues or absent filtered nodes',()=>{
+ const run=sample()
+ assert.equal(data.trendIssue(run,'speed'),null)
+ assert.equal(data.trendIssue(run,'ping'),null)
+ assert.equal(data.trendIssue(run,'tcp').step.Status,'timeout')
+ assert.equal(data.trendIssue(run,'duration'),null)
+ run.Steps[2].Status='error'
+ assert.equal(data.trendIssue(run,'speed'),null)
+ run.Steps[1].Retries=1
+ assert.equal(data.trendIssue(run,'speed'),null)
+ delete run.Speed
+ assert.equal(data.trendIssue(run,'speed').failed,false)
+ for(const status of ['running','waiting','skipped','canceled']){
+  run.Steps[1].Status=status
+  assert.equal(data.trendIssue(run,'speed'),null)
+ }
+ run.Steps[0].Params={'ping-scope':'international'}
+ run.Steps[0].Status='unavailable'
+ assert.equal(data.trendIssue(run,'ping'),null)
+})
+
+test('failed prechecks retain time, reason and retries across export and hourly views',()=>{
+ const r=sample()
+ delete r.Speed
+ Object.assign(r.Steps[1],{Status:'unavailable',Reason:'network unavailable',Retries:2,
+  Failure:{DNS:'dns_unreachable',At:'2026-12-20T06:51:13.123Z'}})
+ const file=JSON.parse(encode([r]))
+ const [restored]=decode(file)
+ assert.equal(data.trendIssue(restored,'speed').step.Failure.DNS,'dns_unreachable')
+ const later={...restored,Start:'2026-12-21T06:52:00Z'}
+ const clock={time:d=>d.toISOString()}
+ const bucket=data.hourly([restored,later],[{get:r=>r.Speed?.Upload}],clock,'speed')[6]
+ assert.equal(bucket.issue.count,2)
+ assert.equal(bucket.issue.start,later.Start)
+ assert.equal(bucket.readings[0].median,null)
+ for(const bad of [{Failure:{At:'broken'}},{Failure:{DNS:'<bad>'}},{Retries:3},{Retries:-1},{RetryPending:true}]){
+  const copy=structuredClone(file)
+  Object.assign(copy.Runs[0].Steps[1],bad)
+  assert.throws(()=>decode(copy),/record/)
+ }
+})
+
 test('bandwidth groups keep unknown nodes in all and exclude empty measurements',()=>{
  const s={Nodes:{
   '电信上海':{Download:100,Upload:10},'China Telecom':{Download:60,Upload:40},
