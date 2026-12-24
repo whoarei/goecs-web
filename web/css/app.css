@@ -81,6 +81,14 @@ dialog::backdrop{background:#081d2d77}
 #notice{color:#a23a18}
 .empty{text-align:center;padding:38px 0}
 footer{margin:14px 0 32px}
+main:has(> #aboutPage:not([hidden])){max-width:880px}
+#aboutPage h2{font-size:22px;letter-spacing:-.4px}
+#aboutPage p{margin:14px 0 20px}
+#aboutPage .row{gap:4px 16px;border-top:1px solid var(--rule);padding:14px 0}
+#aboutPage .row:last-child{padding-bottom:0}
+#aboutPage a{display:inline-flex;align-items:center;gap:6px;color:var(--teal);overflow-wrap:anywhere;text-underline-offset:3px}
+#aboutPage a:hover{color:#065748}
+#aboutPage .icon{width:16px;height:16px}
 #detail{scroll-margin-top:calc(var(--top) + 12px)}
 #runPanel{padding-bottom:6px}
 #steps{margin-top:14px}
@@ -155,6 +163,7 @@ button.destructive:hover{background:#952819}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 #cleanupDone:not(:empty){background:#def5ee;color:#086e5f;border-radius:8px;padding:10px 16px;margin-bottom:14px}
 @media(max-width:600px){
+ #aboutPage .row{flex-direction:column;align-items:flex-start}
  #cleanup{padding:15px}
  #pickList label{grid-template-columns:16px minmax(0,1fr) auto;row-gap:2px}
  #pickList span{grid-column:2/-1}

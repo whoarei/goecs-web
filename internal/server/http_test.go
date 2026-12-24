@@ -89,7 +89,7 @@ func TestSettings(t *testing.T) {
 	}
 }
 
-func TestEmbeddedAssetsAndHistory(t *testing.T) {
+func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	s := newTestServer(t)
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
@@ -119,5 +119,13 @@ func TestEmbeddedAssetsAndHistory(t *testing.T) {
 	}
 	if strings.Count(page, `data-page="history"`) != 1 || strings.Contains(page, "historyList") || strings.Contains(page, "最近测评") {
 		t.Fatal("history must have a single sidebar entry")
+	}
+	if strings.Count(page, `data-page="about"`) != 1 {
+		t.Fatal("about must have a single sidebar entry")
+	}
+	for _, repo := range []string{"oneclickvirt/ecs", "whoarei/goecs-web"} {
+		if !strings.Contains(page, `href="https://github.com/`+repo+`"`) {
+			t.Error("missing GitHub link", repo)
+		}
 	}
 }

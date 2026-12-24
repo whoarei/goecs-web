@@ -21,7 +21,7 @@ const navButtons=[...document.querySelectorAll('nav [data-page]')]
 const formPages={new:$('newPage'),schedule:$('schedulePage'),settings:$('settingsPage')}
 function currentRoute(){
  const target=location.hash.slice(1)
- return target==='history'||Object.hasOwn(formPages,target)?target:'dashboard'
+ return navButtons.some(button=>button.dataset.page===target)?target:'dashboard'
 }
 let page=currentRoute(),dashboardY=0,historyY=0
 function navigate(next,{push=true,detail=false}={}){
@@ -47,6 +47,7 @@ function syncPage(){
  }
  $('dashboardPage').hidden=page!=='dashboard'
  $('historyPage').hidden=page!=='history'
+ $('aboutPage').hidden=page!=='about'
  $('formArea').hidden=!formPages[page]
  const editing=page==='schedule'&&!!planDraft
  $('backToBoard').hidden=editing
