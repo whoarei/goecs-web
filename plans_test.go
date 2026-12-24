@@ -150,6 +150,35 @@ func TestPlanSaveFailureAndValidation(t *testing.T) {
 	assertHistorySaved(t)
 }
 
+func TestPlanNameMode(t *testing.T) {
+	cleanupFixture(t)
+	p := state.Plans[0]
+	if p.AutoName {
+		t.Fatal("existing names should remain manual")
+	}
+	p.Name, p.AutoName = "18:00–23:59 · 三网 Ping", true
+	saved := planPost(t, "/plans", p, 200)
+	if !saved.AutoName || saved.Name != p.Name {
+		t.Fatal(saved)
+	}
+	assertHistorySaved(t)
+	off := planPost(t, "/plans/toggle", map[string]any{"ID": saved.ID, "Revision": saved.Revision, "Enabled": false}, 200)
+	if !off.AutoName || off.Name != p.Name {
+		t.Fatal(off)
+	}
+	off.Name, off.AutoName = "夜间采样", false
+	custom := planPost(t, "/plans", off.Plan, 200)
+	if custom.AutoName || custom.Name != "夜间采样" {
+		t.Fatal(custom)
+	}
+	assertHistorySaved(t)
+	planPost(t, "/plans/undo", map[string]string{"Undo": custom.Undo}, 200)
+	if !state.Plans[0].AutoName || state.Plans[0].Name != p.Name {
+		t.Fatal(state.Plans[0])
+	}
+	assertHistorySaved(t)
+}
+
 func TestPlanAnchorsAreIndependent(t *testing.T) {
 	cleanupFixture(t)
 	a := planPost(t, "/plans", Plan{Name: "A", Start: "20:00", Interval: 45, Unlimited: true, Enabled: true, Items: []string{"ping"}}, 200)

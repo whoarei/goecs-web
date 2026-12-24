@@ -81,32 +81,6 @@ dialog::backdrop{background:#081d2d77}
 #zoneName{display:block;overflow-wrap:anywhere}
 .formPage .checkLine{display:flex;align-items:center;gap:9px;font-weight:600}
 .formPage .confirmUpload{padding:14px;margin-top:16px;border-radius:8px}
-.timeFields{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;gap:14px;margin:17px 0 8px}
-.timeFields>div{min-width:0}
-.timeFields label,.timeFields .fieldLabel{color:var(--muted);font-size:13px}
-.fieldLabel{display:flex;align-items:center;gap:8px;min-height:25px;margin-bottom:6px}
-.fieldLabel .link{font-size:13px;padding:0 4px}
-.timeFields input,.durationBox{display:block;width:100%;min-width:0;height:44px;padding:8px 10px;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
-.durationBox{display:flex;align-items:center;gap:5px;padding:0 9px;border:1px solid #d7e1e6;border-radius:8px}
-.durationBox input{flex:1;height:34px;padding:2px 0 2px 4px;border:0}
-.durationBox label{white-space:nowrap}
-.durationBox label:first-of-type{padding-right:8px;border-right:1px solid var(--rule)}
-.timeFields .unlimited{display:flex;align-items:center;gap:4px;color:var(--teal)}
-.timeFields .unlimited input{width:15px;height:15px;padding:0}
-.durationBox:has(:disabled),.timeFields input:disabled{background:#f3f6f8;color:#82949e}
-.durationBox input:first-child{flex:1.4}
-.durationBox:has(:disabled)>*{display:none}
-.durationBox:has(:disabled)::before{content:"∞";font-size:24px;line-height:1}
-#nextDay{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-#windowPreview{overflow-wrap:anywhere}
-@media(max-width:1040px){.timeFields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){
- .timeFields{gap:8px}
- .durationBox{padding:0 5px;gap:3px}
- .durationBox input{appearance:textfield}
- .durationBox input::-webkit-inner-spin-button{appearance:none}
- .durationBox label:first-of-type{padding-right:4px}
-}
 .presets{gap:7px}
 .presets button{font-size:13px;padding:6px 12px}
 .presets button[aria-pressed=true]{color:#066658;border-color:#88cabe;background:#ecfbf7}
@@ -163,7 +137,6 @@ pre.error{color:#ffccab}
  .formPage section{padding:16px}
  .zoneField .cluster{flex-basis:100%;justify-content:flex-start}
  .zoneField select{width:100%}
- .timeFields>div>input{padding:8px 6px}
  .formActions .feedback:not(:empty){flex-basis:100%}
  .presets button{padding:5px 9px}
  .cards{grid-template-columns:1fr}
@@ -346,18 +319,16 @@ button.destructive:hover{background:#952819}
   </div>
  </fieldset></form>
  <form id=schedulePage hidden novalidate><fieldset>
-  <section>
-   <div class=row>
-    <div class=cluster><h2 id=planEditorTitle>定时计划</h2><small id=planKind></small></div>
-    <label class=checkLine><input type=checkbox id=enable><span data-en="Enable schedule">启用定时测评</span></label>
+  <section class=planWindow>
+   <div class="row editorHeading">
+    <h2 id=planEditorTitle tabindex="-1">新建计划</h2>
+    <label class=enablePlan><span data-en="Enabled">启用计划</span><input type=checkbox id=enable role=switch></label>
    </div>
-   <label class=planNameLabel><span data-en="Schedule name">计划名称</span><input id=planName type=text required maxlength=40 autocomplete=off></label>
-   <div class="row zoneField">
-    <label for=scheduleZone data-en="Time zone">时区</label>
-    <div class=cluster><select id=scheduleZone></select><button type=button class="link useDeviceZone" data-en="Use device time zone">使用设备时区</button></div>
+   <div class=fieldLabel>
+    <label for=planName data-en="Schedule name">计划名称</label>
+    <button type=button id=autoPlanName class=link hidden data-en="Use automatic name">恢复自动命名</button>
    </div>
-   <p class="muted zonePreview"></p>
-   <p class="muted zoneChanged" hidden></p>
+   <textarea id=planName rows=1 maxlength=40 autocomplete=off spellcheck=false></textarea>
    <div class=timeFields>
     <div>
      <div class=fieldLabel><label for=start data-en="Start time">开始时间</label><button type=button id=startNow class=link data-en="Now">现在</button></div>
@@ -365,31 +336,30 @@ button.destructive:hover{background:#952819}
     </div>
     <div>
      <div class=fieldLabel><span id=durationLabel data-en="Duration">持续时间</span><label class=unlimited><input type=checkbox id=unlimited><span data-en="No end">不限时</span></label></div>
-     <div class=durationBox role=group aria-labelledby=durationLabel>
+     <div class="unitBox durationBox" role=group aria-labelledby=durationLabel>
       <input type=number id=durationHours min=0 step=1 required inputmode=numeric>
       <label for=durationHours data-en="h">小时</label>
       <input type=number id=durationMinutes min=0 max=59 step=1 required inputmode=numeric>
       <label for=durationMinutes data-en="min">分钟</label>
+      <span id=openEnded hidden data-en="Until disabled">持续至手动停用</span>
      </div>
     </div>
     <div>
-     <div class=fieldLabel><label for=end data-en="End time">结束时间</label><span id=nextDay class=pill hidden></span></div>
-     <input type=time id=end required>
-    </div>
-    <div>
-     <label class=fieldLabel for=interval data-en="Interval (minutes)">间隔（分钟）</label>
-     <input type=number min=5 max=240 required id=interval>
+     <label class=fieldLabel for=interval data-en="Interval">间隔</label>
+     <div class=unitBox>
+      <input type=number min=5 max=240 required id=interval inputmode=numeric aria-describedby=intervalUnit>
+      <label for=interval id=intervalUnit data-en="min">分钟</label>
+     </div>
     </div>
    </div>
-   <p id=windowPreview class=countLabel role=status></p>
+   <p id=windowPreview role=status></p>
    <div class="row planOverlap" id=planOverlap hidden><span></span><button type=button id=shiftPlan data-en="Shift by 5 min">推迟 5 分钟</button></div>
-   <p class=muted data-en="Under 24 hours repeats daily. Longer windows run once and stop at the end. No end keeps running until disabled. Busy runs are skipped.">不足 24 小时每天重复。持续 24 小时及以上时连续执行，到期自动停用。不限时计划持续到手动停用。已有任务运行时跳过本轮。</p>
   </section>
   <div class=picker></div>
   <div class=formActions id=planActions>
    <button type=button class="link danger" id=removePlan hidden><svg class=icon aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Delete schedule">删除计划</span></button>
    <span role=status class=feedback></span>
-   <button type=button class=reset data-en="Revert changes">撤销更改</button>
+   <button type=button class="link reset" hidden data-en="Revert changes">撤销更改</button>
    <button type=button onclick="cancelPlan()" data-en="Cancel">取消</button>
    <button type=submit class=primary id=savePlan>保存计划</button>
   </div>
@@ -470,7 +440,7 @@ button.destructive:hover{background:#952819}
  <section>
   <div class=row><h2 data-en="Tests">测评项目</h2><span class=countLabel></span></div>
   <p class=muted data-en="Tests run in sequence. Hardware and bandwidth tests may affect running services.">按顺序执行，带宽和硬件测试可能影响正在运行的服务。</p>
-  <div class="cluster presets" style="margin-top:16px">
+  <div class="cluster presets">
    <button type=button data-preset=peak data-en="Peak hours">晚高峰</button>
    <button type=button data-preset=hardware data-en="Hardware">硬件</button>
    <button type=button data-preset=all data-en="All">全部</button>
@@ -613,16 +583,11 @@ function syncZones(){
  const zone=state.Settings.TimeZone||defaultZone
  displayClock=clockFor(zone)
  zoneOptions.add(zone)
- for(const key of ['schedule','settings']){
-  const select=$(key+'Zone')
-  const value=select.value
-  if(select.options.length!==zoneOptions.size||lastSaved.language!==state.Settings.Language){
-   select.replaceChildren(...Array.from(zoneOptions,name=>new Option(zoneLabel(name),name)))
-  }
-  // Preserve a zone explicitly edited in a draft, but sync the common
-  // preference when the draft only changed unrelated fields.
-  select.value=dirty.has(key)&&value&&value!==lastSaved.zone?value:zone
+ const select=$('settingsZone'),value=select.value
+ if(select.options.length!==zoneOptions.size||lastSaved.language!==state.Settings.Language){
+  select.replaceChildren(...Array.from(zoneOptions,name=>new Option(zoneLabel(name),name)))
  }
+ select.value=dirty.has('settings')&&value&&value!==lastSaved.zone?value:zone
  lastSaved.zone=zone
  updateZoneClock()
 }
@@ -630,20 +595,16 @@ function updateZoneClock(){
  const now=new Date()
  $('zoneName').textContent=displayClock.zone+' · '+displayClock.offset(now)
  if(!state.Settings||!['settings','schedule'].includes(page))return
- if(page==='schedule'&&!planDraft){renderSchedules(now);return}
- const form=formPages[page],zone=$(page+'Zone').value
- const clock=clockFor(zone)
- if(page==='schedule'&&followStart&&!form.querySelector('fieldset').disabled){
-  const current=clock.time(now).slice(11,16)
-  if($('start').value!==current){
-   $('start').value=current
-   updateEnd()
+ if(page==='schedule'){
+  if(!planDraft){renderSchedules(now);return}
+  const minute=displayClock.time(now).slice(0,16)
+  if(!formPages.schedule.querySelector('fieldset').disabled&&minute!==previewMinute){
+   if(followStart)$('start').value=minute.slice(11)
    updateWindowPreview()
   }
+  return
  }
- if(page==='schedule'&&!followStart&&($('unlimited').checked||durationValue()>=dayMinutes)){
-  updateWindowPreview()
- }
+ const form=formPages.settings,zone=$('settingsZone').value,clock=clockFor(zone)
  const live=clock.zone===zone?t('当前时间','Current time'):t('浏览器不支持此时区，显示 UTC','Time zone unsupported by browser. Showing UTC')
  form.querySelector('.zonePreview').textContent=live+' · '+clock.time(now)+' · '+clock.offset(now)
  const warning=form.querySelector('.zoneChanged')
@@ -773,7 +734,9 @@ function choose(form,keys){
 }
 function updatePicker(form){
  const items=itemsOf(form)
- form.querySelector('.picker .countLabel').textContent=t('已选 '+items.length+' / '+presets.all.length,items.length+' of '+presets.all.length+' selected')
+ const schedule=form===formPages.schedule
+ form.querySelector('.picker .countLabel').textContent=schedule?items.length+' / '+presets.all.length:t('已选 '+items.length+' / '+presets.all.length,items.length+' of '+presets.all.length+' selected')
+ if(schedule)form.querySelector('.picker p').hidden=!items.some(k=>['cpu','memory','disk','speed'].includes(k))
  for(const button of form.querySelectorAll('[data-preset]')){
   const keys=presets[button.dataset.preset]
   button.setAttribute('aria-pressed',String(items.length===keys.length&&keys.every(k=>items.includes(k))))
@@ -787,7 +750,7 @@ function updateConsent(){
 }
 // Keep whole days in the duration even when the clock wraps past midnight.
 const dayMinutes=24*60
-let followStart=false
+let followStart=false,previewMinute='',automaticName=false
 function clockMinutes(value){
  const [hours,minutes]=value.split(':').map(Number)
  return hours*60+minutes
@@ -802,24 +765,9 @@ function setDuration(minutes){
  $('durationHours').value=Math.floor(minutes/60)
  $('durationMinutes').value=minutes%60
 }
-function updateEnd(){
- const start=$('start').value,duration=durationValue()
- if($('unlimited').checked||!start||!duration){$('end').value='';return}
- const end=(clockMinutes(start)+duration%dayMinutes)%dayMinutes
- const pad=n=>String(n).padStart(2,'0')
- $('end').value=pad(Math.floor(end/60))+':'+pad(end%60)
-}
-function updateDuration(){
- const start=$('start').value,end=$('end').value
- if(!start||!end)return
- const current=durationValue(),delta=clockMinutes(end)-clockMinutes(start)
- const days=current>=dayMinutes?endDay(start,current):(delta<=0?1:0)
- setDuration(days*dayMinutes+delta)
-}
 function setStartNow(){
  followStart=true
- $('start').value=clockFor($('scheduleZone').value).time(new Date()).slice(11,16)
- updateEnd()
+ $('start').value=displayClock.time(new Date()).slice(11,16)
 }
 function endDay(start,duration){
  return Math.floor(duration/dayMinutes)+Math.floor((clockMinutes(start)+duration%dayMinutes)/dayMinutes)
@@ -836,7 +784,7 @@ function addDays(date,days){
 function previewDate(start){
  const plan=planDraft
  if(plan.Enabled&&plan.StartDate&&plan.Start===start)return plan.StartDate
- const now=clockFor($('scheduleZone').value).time(new Date())
+ const now=displayClock.time(new Date())
  return addDays(now.slice(0,10),start<now.slice(11,16)?1:0)
 }
 function scheduleLabel(start,end,interval,duration,unlimited,date){
@@ -845,34 +793,39 @@ function scheduleLabel(start,end,interval,duration,unlimited,date){
  if(duration>=dayMinutes)return date+' '+start+' – '+addDays(date,endDay(start,duration))+' '+end+suffix
  return t('每日 ','Daily ')+start+' – '+(end<start?t('次日 ','next day '):'')+end+suffix
 }
-function timeError(start,end,interval){
- if(!$('unlimited').checked&&!durationValue())return t('请填写有效时长，至少 1 分钟，分钟栏为 0 至 59。','Enter a positive duration with 0–59 in the minutes field.')
- if(!start||(!$('unlimited').checked&&!end))return t('请填写开始和结束时间。','Enter the start and end times.')
- if(!Number.isInteger(interval)||interval<5||interval>240)return t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.')
+function planWindow(){
+ const Start=$('start').value,Unlimited=$('unlimited').checked,Interval=$('interval').valueAsNumber
+ const DurationMinutes=Unlimited?0:durationValue()
+ const End=Start&&DurationMinutes?shortClock(clockMinutes(Start)+DurationMinutes%dayMinutes):''
+ return {Start,End,Unlimited,DurationMinutes,Interval}
+}
+function timeError({Start,Unlimited,DurationMinutes,Interval}){
+ if(!Start)return t('请选择开始时间。','Choose a start time.')
+ if(!Unlimited&&!DurationMinutes)return t('时长至少 1 分钟，分钟栏为 0 至 59。','Enter a positive duration with 0–59 in the minutes field.')
+ if(!Number.isInteger(Interval)||Interval<5||Interval>240)return t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.')
  return ''
 }
 function updateWindowPreview(){
  if(!planDraft)return
- const start=$('start').value,end=$('end').value,interval=Number($('interval').value)
- const unlimited=$('unlimited').checked,duration=durationValue()
- const continuous=unlimited||duration>=dayMinutes
- $('planKind').textContent=continuous?t('连续计划','Continuous schedule'):t('每日计划','Daily schedule')
- for(const id of ['durationHours','durationMinutes','end'])$(id).disabled=unlimited
- const error=timeError(start,end,interval)
- const days=start&&end&&duration?endDay(start,duration):0
- $('nextDay').hidden=!unlimited&&!days
- $('nextDay').textContent=unlimited?t('不限时','No end'):dayLabel(days)
- $('windowPreview').className=error?'danger':'countLabel'
- const preview=error||scheduleLabel(start,end,interval,duration,unlimited,continuous?previewDate(start):'')
+ previewMinute=displayClock.time(new Date()).slice(0,16)
+ const win=planWindow(),error=timeError(win)
+ const {Unlimited}=win
+ $('durationHours').disabled=$('durationMinutes').disabled=Unlimited
+ $('openEnded').hidden=!Unlimited
+ $('windowPreview').className=error?'danger':'muted'
+ const zone=displayClock.zone===defaultZone?t('北京时间','Beijing time'):displayClock.zone
+ const preview=error||planSummary(win)+' · '+zone
  if($('windowPreview').textContent!==preview)$('windowPreview').textContent=preview
- previewOverlaps(error,start,interval,duration,unlimited)
- formPages.schedule.querySelector('[type=submit]').disabled=!!error
+ syncPlanName(win)
+ previewOverlaps(error,win)
+ $('savePlan').disabled=!!error
 }
 function updateForm(key){
  const form=formPages[key]
  if(key==='settings')updateConsent()
  else updatePicker(form)
  if(key==='schedule'&&planDraft){
+  form.querySelector('.reset').hidden=!planDraft.ID||!dirty.has(key)
   $('planEditorTitle').textContent=planDraft.ID?t('编辑计划','Edit schedule'):planDraft.Start?t('复制计划','Copy schedule'):t('新建计划','New schedule')
   $('savePlan').textContent=planDraft.ID?t('保存计划','Save schedule'):t('创建计划','Create schedule')
   updateWindowPreview()
@@ -881,13 +834,14 @@ function updateForm(key){
 }
 function resetDraft(key){
  const form=formPages[key]
- if(key!=='new')$(key+'Zone').value=state.Settings.TimeZone||defaultZone
  if(key==='settings'){
+  $('settingsZone').value=state.Settings.TimeZone||defaultZone
   $('language').value=state.Settings.Language
   $('upload').checked=state.Settings.Upload
   $('acceptUpload').checked=false
  }else if(key==='schedule'){
   const plan=planDraft
+  automaticName=!!plan.AutoName
   $('planName').value=plan.Name
   $('removePlan').hidden=!plan.ID
   closePlanQuestion()
@@ -901,7 +855,6 @@ function resetDraft(key){
   }else{
    followStart=false
    $('start').value=plan.Start
-   $('end').value=plan.End
    if(plan.Unlimited)setDuration(6*60)
    else if(plan.DurationMinutes)setDuration(plan.DurationMinutes)
    else setDuration((clockMinutes(plan.End)-clockMinutes(plan.Start)+dayMinutes)%dayMinutes)
@@ -920,11 +873,11 @@ for(const [key,form] of Object.entries(formPages)){
   updateForm(key)
   updateZoneClock()
  }
- if(key!=='new'){
+ if(key==='settings'){
   const deviceButton=form.querySelector('.useDeviceZone')
   deviceButton.disabled=!deviceZone
   deviceButton.onclick=()=>{
-   $(key+'Zone').value=deviceZone
+   $('settingsZone').value=deviceZone
    changed()
   }
  }
@@ -939,11 +892,21 @@ for(const [key,form] of Object.entries(formPages)){
  }
  if(key==='schedule'){
   $('startNow').onclick=()=>{setStartNow();changed()}
-  $('unlimited').oninput=updateEnd
-  $('start').oninput=()=>{followStart=false;updateEnd()}
-  $('end').oninput=()=>{followStart=false;updateDuration()}
-  $('durationHours').oninput=updateEnd
-  $('durationMinutes').oninput=updateEnd
+  $('start').oninput=()=>{followStart=false}
+  $('planName').oninput=e=>{
+   automaticName=false
+   if(e.target.value.includes('\n'))e.target.value=e.target.value.replace(/\n+/g,' ')
+  }
+  $('planName').onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing){
+    e.preventDefault()
+    if(!$('savePlan').disabled)form.requestSubmit()
+   }
+  }
+  $('autoPlanName').onclick=()=>{automaticName=true;changed()}
+  $('planName').onblur=()=>{
+   if(!$('planName').value.trim()){automaticName=true;syncPlanName(planWindow())}
+  }
  }
  form.oninput=changed
  form.querySelector('.reset').onclick=()=>resetDraft(key)
@@ -980,16 +943,14 @@ async function submitForm(key){
   if(!Items.length)return fail(t('请至少选择一个测评项目。','Select at least one test.'))
   payload={Items}
   if(key==='schedule'){
-   const Start=$('start').value,End=$('end').value,Interval=Number($('interval').value)
-   const error=timeError(Start,End,Interval)
+   const win=planWindow(),error=timeError(win)
    if(error)return fail(error)
-   const Unlimited=$('unlimited').checked
-   const Name=$('planName').value.trim()
-   if(!Name){$('planName').focus();return fail(t('请填写计划名称。','Enter a schedule name.'))}
-   payload={ID:planDraft.ID,Revision:planDraft.Revision,Name,Items,Start,End,Interval,Enabled:$('enable').checked,Unlimited,DurationMinutes:Unlimited?0:durationValue()}
+   if(!$('planName').value.trim())automaticName=true
+   syncPlanName(win)
+   payload={ID:planDraft.ID,Revision:planDraft.Revision,Name:$('planName').value.trim(),AutoName:automaticName,Items,Enabled:$('enable').checked,...win}
   }
  }
- if(key!=='new'&&$(key+'Zone').value!==lastSaved.zone)payload.TimeZone=$(key+'Zone').value
+ if(key==='settings'&&$('settingsZone').value!==lastSaved.zone)payload.TimeZone=$('settingsZone').value
  const endpoint={new:'run',schedule:'plans',settings:'settings'}[key]
  fields.disabled=true
  feedback(form,key==='new'?t('正在启动…','Starting…'):t('正在保存…','Saving…'))

@@ -34,6 +34,7 @@ var aliases = map[string]string{"basic": "basics", "ut": "media", "nt3": "routes
 
 type Plan struct {
 	ID, Name        string
+	AutoName        bool `json:",omitempty"`
 	Revision        uint64
 	Items           []string
 	Start, End      string

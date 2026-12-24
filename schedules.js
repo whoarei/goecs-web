@@ -135,7 +135,7 @@ function renderPlanList(cal,now){
   const items=p.Items.map(k=>names[k])
   const icon=(op,verb)=>'<button class=planIcon data-op="'+op+'" data-id="'+id+'" aria-label="'+verb+' '+label+'" title="'+verb+'">'+planIcon(op)+'</button>'
   return '<div class="scheduleRow'+(p.Enabled?'':' disabledPlan')+'" style="--key:'+planColors[i%planColors.length]+'">'+
-   '<button class=planTitle data-op=edit data-id="'+id+'" title="'+label+' · '+items.join(', ')+'"><i class=planDot></i><span><strong>'+label+'</strong><small>'+items.slice(0,2).join(t('、',', '))+(items.length>2?' +'+(items.length-2):'')+'</small></span></button>'+
+   '<button class=planTitle data-op=edit data-id="'+id+'" title="'+label+' · '+items.join(', ')+'"><i class=planDot></i><span><strong>'+label+'</strong>'+(p.AutoName?'':'<small>'+items.slice(0,2).join(t('、',', '))+(items.length>2?' +'+(items.length-2):'')+'</small>')+'</span></button>'+
    '<div class=planPeriod>'+when+'<small>'+interval+'</small></div><span>'+interval+'</span><span>'+next+'</span>'+
    '<label class=toggleBox><input type=checkbox role=switch data-toggle="'+id+'" aria-label="'+t('启用','Enable')+' '+label+'" '+(p.Enabled?'checked':'')+'></label>'+
    '<div class=planTools>'+icon('edit',t('编辑','Edit'))+icon('copy',t('复制','Copy'))+'</div>'+
@@ -155,14 +155,55 @@ function renderSchedules(now=new Date()){
  renderPlanList(cal,now)
 }
 
-function previewOverlaps(error,start,interval,duration,unlimited){
+function planSummary({Start,End,DurationMinutes,Interval,Unlimited}){
+ const times=Math.ceil(DurationMinutes/Interval)
+ if(Unlimited)return previewDate(Start)+' '+Start+t(' 开始 · 持续至停用',' · Runs until disabled')
+ const days=endDay(Start,DurationMinutes)
+ if(DurationMinutes>=dayMinutes){
+  const date=previewDate(Start)
+  return date+' '+Start+' – '+addDays(date,days)+' '+End+t(' · 共 '+times+' 次',' · '+times+' runs')
+ }
+ const finish=(days?dayLabel(days)+' ':'')+End
+ return t('每天 '+times+' 次 · '+finish+' 结束',times+(times===1?' run':' runs')+' per day · Ends '+finish)
+}
+
+// Keep whole test names inside the server's 40-character limit. The name
+// describes the window, not the date on which a continuous plan was enabled.
+function suggestedPlanName({Start,End,DurationMinutes,Unlimited},items,suffix=''){
+ const days=Unlimited?0:endDay(Start,DurationMinutes)
+ const until=Unlimited?t('不限时','No end'):(days?dayLabel(days)+' ':'')+End
+ const span=Start+'–'+until
+ const labels=items.map(k=>names[k])
+ if(!labels.length)return span
+ for(let n=labels.length;n>0;n--){
+  const rest=n===labels.length?'':t('等'+labels.length+'项',' +'+(labels.length-n))
+  const value=span+' · '+labels.slice(0,n).join(t('、',', '))+rest+suffix
+  if(value.length<=40)return value
+ }
+ return (span+' · '+labels.length+t(' 项',' tests')).slice(0,40-suffix.length)+suffix
+}
+function syncPlanName(win){
+ const field=$('planName')
+ $('autoPlanName').hidden=automaticName
+ if(!automaticName||!win.Start||(!win.Unlimited&&!win.End))return
+ const items=itemsOf(formPages.schedule)
+ let name=suggestedPlanName(win,items)
+ if(planDraft.ID&&planDraft.AutoName&&planDraft.Start===win.Start&&planLength(planDraft)===(win.Unlimited?Infinity:win.DurationMinutes)&&planDraft.Items.join()===items.join()){
+  name=planDraft.Name
+ }else if(items.length){
+  const taken=new Set(state.Plans.filter(p=>p.ID!==planDraft.ID).map(p=>p.Name))
+  for(let n=2;taken.has(name);n++)name=suggestedPlanName(win,items,' ('+n+')')
+ }
+ if(field.value!==name)field.value=name
+}
+function previewOverlaps(error,win){
  const box=$('planOverlap')
  box.hidden=true
  if(error||!$('enable').checked)return
  const others=state.Plans.filter(p=>p.ID!==planDraft.ID&&p.Enabled)
  if(!others.length)return
- const draft={Start:start,End:$('end').value,StartDate:previewDate(start),Interval:interval,DurationMinutes:duration,Unlimited:unlimited,Enabled:true}
- const cal=calendar(clockFor($('scheduleZone').value),new Date())
+ const draft={...win,StartDate:previewDate(win.Start),Enabled:true}
+ const cal=calendar(displayClock,new Date())
  for(const day of [previewDay,1-previewDay]){
   const shared=daySchedule([...others,draft],cal,day).shared.filter(s=>s.plans.includes(draft))
   if(!shared.length)continue
@@ -228,19 +269,13 @@ function shiftPlan(){
 function openPlan(plan,op){
  planNotice('')
  if(op==='copy'){
-  let name,n=1
-  do{
-   const suffix=t(' 副本',' copy')+(n>1?' '+n:'')
-   name=plan.Name.slice(0,40-suffix.length)+suffix
-   n++
-  }while(state.Plans.some(p=>p.Name===name))
-  planDraft={...plan,ID:undefined,Revision:undefined,StartDate:'',Enabled:false,Name:name}
- }else planDraft=plan||{Name:'',Enabled:true,Interval:30,Items:presets.peak}
+  planDraft={...plan,ID:undefined,Revision:undefined,StartDate:'',Enabled:false,Name:'',AutoName:true}
+ }else planDraft=plan||{Name:'',AutoName:true,Enabled:true,Interval:30,Items:presets.peak}
  syncPage()
  resetDraft('schedule')
  if(op==='shift')shiftPlan()
  window.scrollTo(0,0)
- $('planName').focus({preventScroll:true})
+ if(!matchMedia('(pointer:coarse)').matches)$('planEditorTitle').focus({preventScroll:true})
 }
 async function finishPlan(response,message){
  const token=response?JSON.parse(response).Undo:''
