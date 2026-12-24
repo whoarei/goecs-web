@@ -245,27 +245,31 @@
 <dialog id=cleanup aria-labelledby=cleanupTitle>
 <h2 id=cleanupTitle data-en="Clean up local data">清理本地测评数据</h2>
 <div id=cleanupOptions>
-<h3 data-en="What to delete">删除范围</h3>
-<label class=mode><input type=radio name=scope id=onlyFiles onchange="updateSelection()"><span><b data-en="Reports and logs only">只删除报告和日志</b><small data-en="Keep run summaries and latency trends.">保留测评摘要和延迟趋势。</small></span></label>
-<label class=mode><input type=radio name=scope id=wholeRuns onchange="updateSelection()"><span><b data-en="Entire runs">删除整条测评记录</b><small data-en="Remove reports, logs, summaries and trend points.">同时移除报告、日志、摘要和趋势数据点。</small></span></label>
+<h3 class=row><span data-en="What to delete">删除范围</span><small id=usageScope></small></h3>
+<label class=mode><input type=radio name=scope id=onlyFiles onchange="updateScope()"><span><b data-en="Reports and logs only">只删除报告和日志</b><small id=keepSummary></small></span><strong id=filesSize></strong></label>
+<label class=mode><input type=radio name=scope id=wholeRuns onchange="updateScope()"><span><b data-en="Entire runs">删除整条测评记录</b><small data-en="Also remove summaries and trend points.">同时删除摘要和趋势数据点。</small></span><strong id=runsSize></strong></label>
 <div id=bulkPicker>
 <h3 id=cleanupZoneTitle></h3>
 <div class=ranges>
 <button onclick="selectAge(7)" data-en="Older than 7 days">7 天前</button>
 <button onclick="selectAge(30)" data-en="Older than 30 days">30 天前</button>
 <button onclick="selectAge(0)" data-en="All eligible">全选可清理项</button>
-<button id=oldestBatch onclick="selectAge(0,500)" data-en="Oldest 500">最早 500 条</button>
+<button id=oldestBatch onclick="selectAge(0,cleanupLimit)" data-en="Oldest 500">最早 500 条</button>
 <button onclick="selectAge(null)" data-en="Clear selection">取消选择</button>
 </div>
 <div id=pickList></div>
-<p class=muted id=pickCount></p>
+<div class="row pickSummary">
+<span role=status><span id=pickCount></span> · <strong id=pickSize></strong></span>
+<small data-en="Up to 500 per batch. Active runs excluded.">每批最多 500 条。运行中的任务已排除。</small>
+</div>
 </div>
 <p id=singleTime></p>
+<p class=muted id=sizeWarning hidden data-en="Some sizes are unavailable. You can still select runs and preview them.">部分记录的占用暂时无法统计，仍可选择记录并预览。</p>
 </div>
 <div id=cleanupReview hidden>
 <div class=summary><strong id=selectedSize></strong><p id=selectedTime></p><p id=scopeText></p></div>
 <p class=danger data-en="Permanent deletion. Settings and schedules stay intact. Previously uploaded or downloaded copies are unaffected.">删除后无法恢复。设置和定时计划会保留，已上传或下载的副本不受影响。</p>
-<p class=muted data-en="Estimate based on local file sizes. Actual disk space reclaimed may differ.">按本地文件大小估算，实际释放空间可能有差异。</p>
+<p class=muted data-en="Estimates use local data sizes. Actual disk space reclaimed may differ.">按本地数据大小估算，实际释放的磁盘空间可能有差异。</p>
 </div>
 <div id=cleanupError class=danger role=alert></div>
 <div class=actions>

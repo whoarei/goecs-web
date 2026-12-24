@@ -143,23 +143,34 @@ pre.error{color:#ffccab}
 .danger:hover{color:#92281f;background:#fff4f1;border-color:#cb7064}
 button.destructive{background:#b63829;border-color:#b63829;color:#fff}
 button.destructive:hover{background:#952819}
-#cleanup{padding:24px}
+#cleanup{padding:24px;font-variant-numeric:tabular-nums}
 #cleanup h3{font-size:14px;margin:18px 0 8px}
 .ranges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .ranges button{font-size:13px;padding:5px 10px}
 #pickList{max-height:30vh;overflow:auto;border:1px solid #dfe7eb;border-radius:9px}
-#pickList label{display:flex;align-items:center;gap:9px;padding:10px 12px}
+#pickList label{display:grid;grid-template-columns:16px auto minmax(0,1fr) minmax(84px,auto);align-items:center;gap:9px;padding:10px 12px}
 #pickList label+label{border-top:1px solid #edf1f4}
 #pickList label:has(:checked){background:#edf9f6}
 #pickList label:has(:disabled){cursor:default;opacity:.6}
-#pickList small{margin-left:auto}
+#pickList small{text-align:right;overflow-wrap:anywhere}
+.runSize{text-align:right;white-space:nowrap;font-weight:550}
+.pickSummary{margin-top:10px;gap:2px 12px}
+.pickSummary strong,.mode:has(:checked) strong,#pickList label:has(:checked) b{color:var(--teal)}
 #cleanup input{width:16px;height:16px;flex:none;margin:0}
 .mode{display:flex;gap:10px;align-items:center;padding:9px 0}
 .mode small{display:block}
+.mode strong{margin-left:auto;white-space:nowrap;font-size:15px}
+.mode:has(:disabled){cursor:default;color:var(--muted)}
 .summary{background:#f3f6f8;border-radius:10px;margin:18px 0;padding:14px}
 .summary p{margin:2px 0}
 .summary strong{font-size:19px}
 #cleanupError{margin:8px 0}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 #cleanupDone:not(:empty){background:#def5ee;color:#086e5f;border-radius:8px;padding:10px 16px;margin-bottom:14px}
-@media(max-width:500px){#cleanup{padding:15px}#pickList label{flex-wrap:wrap}#pickList small{margin-left:25px}}
+@media(max-width:600px){
+ #cleanup{padding:15px}
+ #pickList label{grid-template-columns:16px minmax(0,1fr) auto;row-gap:2px}
+ #pickList span{grid-column:2/-1}
+ #pickList small{grid-column:2;text-align:left}
+ .mode strong{font-size:14px}
+}

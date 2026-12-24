@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -23,7 +24,14 @@ type cleanupRequest struct {
 type cleanupPreview struct {
 	Count int
 	Files int
-	Bytes int64
+	Bytes int64              // Regular files only, as in the original preview.
+	ByID  map[string]runSize `json:",omitempty"`
+}
+
+type runSize struct {
+	Files        int
+	FileBytes    int64
+	SummaryBytes int64
 }
 
 const maxCleanupRuns = 500
@@ -45,42 +53,51 @@ func (req cleanupRequest) valid() bool {
 
 var errStale = errors.New("selection_changed")
 
-// Caller holds mu. Validate the entire selection before touching any files.
+// Caller holds mu. Completed runs are immutable: file cleanup replaces the
+// entry with a copy, so a preview can measure the snapshot after unlocking.
+func (req cleanupRequest) selection(state State) (map[string]*Run, error) {
+	selected := make(map[string]*Run, len(req.IDs))
+	for _, id := range req.IDs {
+		selected[id] = nil
+	}
+	for _, r := range state.Runs {
+		matched, requested := selected[r.ID]
+		if !requested {
+			continue
+		}
+		if matched != nil || (req.Mode == "files" && r.FilesCleared) {
+			return nil, errStale
+		}
+		switch r.Status {
+		case "ok", "partial", "canceled", "interrupted":
+			selected[r.ID] = r
+		default:
+			return nil, errStale
+		}
+	}
+	for _, r := range selected {
+		if r == nil {
+			return nil, errStale
+		}
+	}
+	return selected, nil
+}
+
 // Retain the exact pointer for an active run; execute updates it in place.
 func (req cleanupRequest) nextState(state State) (State, error) {
-	selected := make(map[string]bool, len(req.IDs))
-	for _, id := range req.IDs {
-		selected[id] = false
+	selected, err := req.selection(state)
+	if err != nil {
+		return State{}, err
 	}
 	next := state
 	next.Runs = make([]*Run, 0, len(state.Runs))
 	for _, r := range state.Runs {
-		matched, requested := selected[r.ID]
-		if !requested {
+		if selected[r.ID] == nil {
 			next.Runs = append(next.Runs, r)
-			continue
-		}
-		if matched {
-			return State{}, errStale
-		}
-		switch r.Status {
-		case "ok", "partial", "canceled", "interrupted":
-		default:
-			return State{}, errStale
-		}
-		selected[r.ID] = true
-		if req.Mode == "files" {
-			if r.FilesCleared {
-				return State{}, errStale
-			}
+		} else if req.Mode == "files" {
 			copyRun := *r
 			copyRun.FilesCleared = true
 			next.Runs = append(next.Runs, &copyRun)
-		}
-	}
-	for _, matched := range selected {
-		if !matched {
-			return State{}, errStale
 		}
 	}
 	return next, nil
@@ -102,40 +119,58 @@ func runDirectory(id string) (bool, error) {
 	return true, nil
 }
 
-func (s *server) previewCleanup(req cleanupRequest) (cleanupPreview, error) {
-	s.mu.Lock()
-	_, err := req.nextState(s.state)
-	s.mu.Unlock()
-	result := cleanupPreview{Count: len(req.IDs)}
-	if err != nil {
-		return result, err
+func measureRun(ctx context.Context, run *Run) (runSize, error) {
+	if err := ctx.Err(); err != nil {
+		return runSize{}, err
 	}
-	// Walking a large history must not stall progress updates or the scheduler.
-	for _, id := range req.IDs {
-		exists, err := runDirectory(id)
+	// Count just this entry in state.json, excluding shared settings,
+	// schedules and array separators. It can outlive the run directory.
+	b, err := json.Marshal(run)
+	if err != nil {
+		return runSize{}, err
+	}
+	size := runSize{SummaryBytes: int64(len(b))}
+	exists, err := runDirectory(run.ID)
+	if err != nil || !exists {
+		return size, err
+	}
+	err = filepath.WalkDir(run.ID, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return result, err
+			return err
 		}
-		if !exists {
-			continue
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		err = filepath.WalkDir(id, func(_ string, d fs.DirEntry, err error) error {
+		if d.Type().IsRegular() {
+			info, err := d.Info()
 			if err != nil {
 				return err
 			}
-			if d.Type().IsRegular() {
-				info, err := d.Info()
-				if err != nil {
-					return err
-				}
-				result.Files++
-				result.Bytes += info.Size()
-			}
-			return nil
-		})
-		if err != nil {
-			return result, err
+			size.Files++
+			size.FileBytes += info.Size()
 		}
+		return nil
+	})
+	return size, err
+}
+
+func (s *server) previewCleanup(ctx context.Context, req cleanupRequest) (cleanupPreview, error) {
+	s.mu.Lock()
+	selected, err := req.selection(s.state)
+	s.mu.Unlock()
+	if err != nil {
+		return cleanupPreview{}, err
+	}
+	// Walking a large history must not stall progress updates or the scheduler.
+	result := cleanupPreview{Count: len(req.IDs), ByID: make(map[string]runSize, len(req.IDs))}
+	for _, id := range req.IDs {
+		size, err := measureRun(ctx, selected[id])
+		if err != nil {
+			return cleanupPreview{}, err
+		}
+		result.Files += size.Files
+		result.Bytes += size.FileBytes
+		result.ByID[id] = size
 	}
 	return result, nil
 }
@@ -195,7 +230,10 @@ func (s *server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 	if req.Confirm {
 		err = s.applyCleanup(req)
 	} else {
-		result, err = s.previewCleanup(req)
+		result, err = s.previewCleanup(r.Context(), req)
+		if errors.Is(err, context.Canceled) {
+			return
+		}
 	}
 	if errors.Is(err, errStale) {
 		http.Error(w, errStale.Error(), 409)
