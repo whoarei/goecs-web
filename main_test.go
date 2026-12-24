@@ -83,8 +83,8 @@ func TestOvernightPlanAPI(t *testing.T) {
 	post("01:10", 200)
 	post("23:50", 400)
 	post("24:00", 400)
-	if state.Plan.End != "01:10" {
-		t.Fatal(state.Plan)
+	if state.Plans[0].End != "01:10" {
+		t.Fatal(state.Plans[0])
 	}
 	assertHistorySaved(t)
 }
@@ -148,19 +148,19 @@ func TestLongPlanPersistence(t *testing.T) {
 	}
 	const body = `{"Items":["ping"],"Start":"20:00","End":"02:30","Interval":15,"Enabled":true,"DurationMinutes":3270}`
 	post(body, 200)
-	if state.Plan.DurationMinutes != 3270 || state.Plan.StartDate == "" {
-		t.Fatal(state.Plan)
+	if state.Plans[0].DurationMinutes != 3270 || state.Plans[0].StartDate == "" {
+		t.Fatal(state.Plans[0])
 	}
 	assertHistorySaved(t)
-	state.Plan.StartDate = "2025-01-01"
+	state.Plans[0].StartDate = "2025-01-01"
 	post(body, 200)
-	if state.Plan.StartDate != "2025-01-01" {
+	if state.Plans[0].StartDate != "2025-01-01" {
 		t.Fatal("restarted an existing window")
 	}
 	post(`{"Items":["ping"],"Start":"20:00","End":"20:00","Interval":15,"Enabled":true,"DurationMinutes":-1}`, 400)
 	post(`{"Items":["ping"],"Start":"20:00","Interval":15,"Enabled":true,"Unlimited":true}`, 200)
-	if !state.Plan.Unlimited || !state.Plan.Enabled || state.Plan.End != "" {
-		t.Fatal(state.Plan)
+	if !state.Plans[0].Unlimited || !state.Plans[0].Enabled || state.Plans[0].End != "" {
+		t.Fatal(state.Plans[0])
 	}
 	assertHistorySaved(t)
 }
@@ -172,8 +172,8 @@ func TestDisabledWindowPersistsAfterSave(t *testing.T) {
 	r.Header.Set("X-Goecs", "1")
 	w := httptest.NewRecorder()
 	handler(w, r)
-	if w.Code != 200 || !state.Plan.Configured || state.Plan.Enabled || state.Plan.Start != "18:00" || state.Plan.End != "23:59" {
-		t.Fatal(w.Code, state.Plan)
+	if w.Code != 200 || !state.Plans[0].Configured || state.Plans[0].Enabled || state.Plans[0].Start != "18:00" || state.Plans[0].End != "23:59" {
+		t.Fatal(w.Code, state.Plans[0])
 	}
 	assertHistorySaved(t)
 }
@@ -263,7 +263,7 @@ func TestSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := loadState(b)
-	if err != nil || got.Settings != (Settings{Language: "en", Upload: true, TimeZone: "Europe/London"}) || got.Runs[0].Settings != (Settings{Language: "zh"}) || got.Plan.Items[0] != "ping" {
+	if err != nil || got.Settings != (Settings{Language: "en", Upload: true, TimeZone: "Europe/London"}) || got.Runs[0].Settings != (Settings{Language: "zh"}) || got.Plans[0].Items[0] != "ping" {
 		t.Fatal(err, got)
 	}
 	post(`{"Language":"zh","Upload":false,"TimeZone":"Asia/Shanghai"}`, 200)
@@ -287,11 +287,11 @@ func TestPlanUpdatesSharedZone(t *testing.T) {
 		}
 	}
 	post("../UTC", 400)
-	if state.Plan.Start != "18:00" {
+	if state.Plans[0].Start != "18:00" {
 		t.Fatal("invalid request changed plan")
 	}
 	post("America/New_York", 200)
-	if state.Settings.TimeZone != "America/New_York" || state.Plan.Start != "17:00" || state.Settings.Language != "en" || state.Runs[0].Settings.TimeZone != defaultTimeZone {
+	if state.Settings.TimeZone != "America/New_York" || state.Plans[0].Start != "17:00" || state.Settings.Language != "en" || state.Runs[0].Settings.TimeZone != defaultTimeZone {
 		t.Fatal(state)
 	}
 	assertHistorySaved(t)

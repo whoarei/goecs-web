@@ -1,0 +1,127 @@
+/* Shared with the dashboard and history, where schedule names can wrap. */
+.triggerSource,#plan,.history small,#pickList small,.planQuestion,#planNotice,.planOverlap{overflow-wrap:anywhere}
+#scheduleOverview{container-type:inline-size;--schedule-pad:22px}
+#scheduleOverview section{padding:0}
+#scheduleOverview .scheduleHead{padding:15px var(--schedule-pad);gap:10px}
+#scheduleOverview .scheduleHead .cluster{gap:10px}
+#scheduleOverview .scheduleHead button,.planTools,.mergeButton,.mergeButton span,.planOverlap,.mergeDetail button{display:flex;align-items:center;gap:5px}
+.dayPicker{display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;background:#f1f5f7}
+.dayPicker button{padding:4px 14px;color:var(--muted);background:none;border:0;font-size:13px;border-radius:7px}
+.dayPicker button[aria-pressed=true]{color:var(--teal);background:#fff;box-shadow:0 1px 4px #0b2e431c}
+.planIcon{display:inline-flex;align-items:center;justify-content:center;width:33px;height:34px;border:0;padding:0;color:#506979;flex:none}
+.planIcon .icon{width:17px;height:17px}
+#foldTimeline[aria-expanded=true] .icon{transform:rotate(-90deg)}
+#foldTimeline[aria-expanded=false] .icon{transform:rotate(90deg)}
+.planEmpty{padding:28px 12px;text-align:center}
+#timelinePlot{padding:2px var(--schedule-pad) 16px;--plan-name:135px;--plan-total:55px}
+.planAxis,.planLane{display:grid;grid-template-columns:var(--plan-name) minmax(0,1fr) var(--plan-total);align-items:center;width:100%;gap:0}
+.planLane{height:36px;text-align:left;padding:0;border:0;font-size:13px;font-weight:450;border-radius:5px}
+.planAxis{height:24px;font-size:12px;color:var(--muted)}
+.planAxis>div{grid-column:2;position:relative;height:100%}
+.tick{position:absolute;top:0;white-space:nowrap;transform:translateX(-50%)}
+.tick:first-child{transform:none}
+.tick:last-child{transform:translateX(-100%)}
+.laneName,.planTitle{display:flex;gap:8px;align-items:center;min-width:0}
+.laneName{padding-right:10px}
+.laneName>span,.planTitle small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.laneTotal{text-align:right;color:var(--muted)}
+.planDot{width:9px;height:9px;flex:none;border-radius:50%;background:var(--key)}
+.laneTrack{position:relative;height:100%;min-width:0}
+.gridline{position:absolute;width:1px;top:0;bottom:0;background:var(--rule)}
+.laneTrack::before{content:"";position:absolute;top:50%;left:0;right:0;height:1px;background:var(--rule)}
+.slotBar{position:absolute;top:50%;transform:translateY(-50%);background:color-mix(in srgb,var(--key) 22%,white);height:18px;min-width:2px;border-radius:5px}
+.slotPoint{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--key);top:50%;transform:translate(-50%,-50%)}
+.dense .slotPoint:not(.simultaneous){width:2px;height:8px;border-radius:1px}
+.slotPoint.simultaneous{background:#d78214;width:8px;height:8px;border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
+.timeline,.scheduleTable{font-variant-numeric:tabular-nums}
+.mergeButton{justify-content:space-between;width:100%;text-align:left;gap:12px;background:#fffbf2;border:0;border-top:1px solid #f4e6cd;border-radius:0 0 14px 14px;color:#8d5209;padding:10px var(--schedule-pad);font-size:13px;font-weight:480}
+.mergeButton:hover{background:#fff6e4;color:#75440b}
+.mergeButton span:first-child{gap:9px}
+.mergeButton span:last-child{flex:none;font-weight:600}
+.mergeButton .icon,.mergeDetail .icon{width:14px;flex:none}
+.mergeButton[aria-expanded=true]{border-radius:0}
+.mergeButton[aria-expanded=true] svg{transform:rotate(90deg)}
+.mergeButton i{width:8px;height:8px;transform:rotate(45deg);background:#d78214;border-radius:1px;flex:none}
+.mergeDetail{border-top:1px solid var(--rule);padding:13px var(--schedule-pad);font-size:14px;overflow-wrap:anywhere}
+.mergeDetail>div,.planOverlap span,.planQuestion span{min-width:0;flex:1 1 320px}
+.mergeDetail small{display:block;margin-top:3px}
+.mergeDetail button,.planOverlap button{padding:6px 10px;font-size:13px;color:var(--teal);max-width:100%;overflow-wrap:anywhere}
+.scheduleRow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(144px,1.1fr) minmax(68px,.65fr) minmax(100px,.85fr) 48px 70px;align-items:center;gap:12px;padding:13px var(--schedule-pad);border-top:1px solid var(--rule)}
+.scheduleRow>*{min-width:0;overflow-wrap:anywhere}
+.scheduleRow>:nth-child(5),.scheduleRow>:nth-child(6){text-align:center;justify-self:center}
+.scheduleRow:last-child{border-radius:0 0 14px 14px}
+.scheduleRow:not(.scheduleLabels):hover{background:#f6fbfa}
+.scheduleLabels{padding-block:8px;background:#f7f9fb;color:var(--muted);font-size:13px}
+.planTitle{padding:0;text-align:left;align-items:flex-start;border:0;background:none}
+.planTitle:hover{background:none}
+.planTitle>span{min-width:0}
+.planTitle strong{font-weight:620;font-size:15px}
+.planTitle .planDot{margin-top:8px}
+.planTitle small{display:block;margin-top:2px}
+.planPeriod em,.smallSchedule em{color:var(--teal);font-size:12px;font-style:normal}
+.disabledPlan{color:var(--muted)}
+.disabledPlan .planDot{background:#a4b4be}
+.toggleBox{display:flex;align-items:center;justify-content:center;min-height:36px;width:100%}
+#scheduleOverview .toggleBox input{appearance:none;cursor:pointer;display:inline-flex;position:relative;width:37px;height:21px;border:0;padding:0;border-radius:21px;background:#a2b4bf}
+#scheduleOverview .toggleBox input::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:white;left:3px;top:3px}
+#scheduleOverview .toggleBox input:checked{background:var(--teal)}
+#scheduleOverview .toggleBox input:checked::after{transform:translateX(16px)}
+.smallSchedule,.planPeriod small{display:none}
+.planNameLabel{display:grid;gap:6px;margin-top:15px}
+#planName{min-width:0;width:100%}
+.planQuestion,.planOverlap,#planNotice{background:#fffbf2;color:#884e09;border-radius:8px;padding:12px 14px;margin-top:13px;gap:10px}
+#planNotice{background:#e8f7f2;color:#076658;margin:0;border-radius:0;padding:9px var(--schedule-pad)}
+#planNotice span{flex:1;min-width:0}
+#planNotice.danger{color:#a43b28;background:#fff3f0}
+#planActions #removePlan{margin-right:auto}
+#planQuestion{margin-bottom:12px}
+#schedulePage .zoneChanged{max-width:100%}
+@container (max-width:830px){
+ #scheduleOverview section{--schedule-pad:16px}
+ .scheduleRow{gap:8px;grid-template-columns:minmax(0,1.45fr) minmax(124px,1.12fr) minmax(60px,.6fr) minmax(87px,.86fr) 43px 70px;font-size:13px}
+ .planTitle strong{font-size:14px}
+ .planTitle small,.scheduleLabels{font-size:12px}
+ #timelinePlot{--plan-name:105px;--plan-total:45px}
+}
+@container (max-width:680px){
+ .scheduleRow{grid-template-columns:minmax(0,1.3fr) minmax(128px,1.15fr) minmax(84px,.9fr) 43px 70px}
+ .scheduleRow>:nth-child(3),.minor{display:none}
+ .planPeriod small{display:block;font-size:12px}
+ .planAxis{font-size:11px}
+ .scheduleHead>.cluster:first-child{flex-direction:column;align-items:flex-start}
+ #scheduleOverview .scheduleHead>.cluster:first-child{gap:0}
+}
+@container (max-width:555px){
+ #scheduleOverview section{--schedule-pad:12px}
+ #scheduleOverview .scheduleHead{padding-block:12px;gap:6px}
+ #scheduleOverview .scheduleHead .cluster{gap:4px}
+ #scheduleOverview h2{font-size:15px}
+ #scheduleOverview .scheduleHead small{font-size:12px}
+ .dayPicker button{padding:4px 8px}
+ .scheduleRow{grid-template-columns:minmax(0,1fr) 44px auto;gap:5px 8px}
+ .scheduleLabels,.scheduleRow>:nth-child(2),.scheduleRow>:nth-child(4){display:none}
+ .planTitle small{white-space:normal}
+ .smallSchedule{display:flex;grid-column:1/-1;gap:2px 10px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding-left:17px}
+ #timelinePlot{--plan-name:94px;--plan-total:38px;padding-bottom:10px}
+ .planLane,.mergeButton{font-size:12px}
+ .tick span{display:none}
+ .slotBar{height:15px}
+ .slotPoint{width:5px;height:5px}
+ .slotPoint.simultaneous{width:6px;height:6px}
+ .mergeDetail button{margin-left:auto}
+ #addSchedule{font-size:13px;padding-inline:10px}
+}
+@media(max-width:540px){
+ #planActions{gap:6px}
+ #planActions button,#planActions .primary{font-size:13px;padding-inline:9px}
+ #planActions #removePlan{padding-inline:0}
+ #planActions #removePlan svg{display:none}
+ .planOverlap button{margin-left:auto}
+}
+@media(pointer:coarse){
+ .planLane,.toggleBox,.dayPicker button,.planIcon{min-height:44px}
+}
+@media(forced-colors:active){
+ #scheduleOverview .toggleBox input{appearance:auto}
+ #scheduleOverview .toggleBox input::after{display:none}
+}

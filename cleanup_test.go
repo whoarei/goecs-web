@@ -14,10 +14,12 @@ func cleanupFixture(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("WEB_PASSWORD", "")
 	before := state
-	t.Cleanup(func() { state = before })
+	oldUndo := undo
+	undo = nil
+	t.Cleanup(func() { state, undo = before, oldUndo })
 	state = State{
 		Settings: Settings{Language: "en", TimeZone: defaultTimeZone},
-		Plan:     Plan{Items: []string{"ping"}, Enabled: true, Start: "18:00", End: "23:59", Interval: 30},
+		Plans:    []Plan{{ID: "original", Name: "Evening", Revision: 1, Items: []string{"ping"}, Enabled: true, Start: "18:00", End: "23:59", Interval: 30}},
 		Runs: []*Run{
 			{ID: "30", Status: "running"},
 			{ID: "20", Status: "ok", Success: "98%", Ping: map[string]Stats{"电信": {Count: 2, P50: 40}}},
@@ -94,7 +96,7 @@ func TestCleanupFilesThenRuns(t *testing.T) {
 	// Simulate a newly completed run after the preview.
 	state.Runs[0].Status = "ok"
 	cleanupPost(t, `{"IDs":["10","20"],"Mode":"runs","Confirm":true}`, 200)
-	if len(state.Runs) != 1 || state.Runs[0] != before.Runs[0] || !reflect.DeepEqual(state.Plan, before.Plan) || state.Settings != before.Settings {
+	if len(state.Runs) != 1 || state.Runs[0] != before.Runs[0] || !reflect.DeepEqual(state.Plans, before.Plans) || state.Settings != before.Settings {
 		t.Fatal(state)
 	}
 	if _, err := os.Stat("10"); !os.IsNotExist(err) {

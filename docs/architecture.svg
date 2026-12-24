@@ -32,8 +32,8 @@
   </g>
   <text x="148" y="275">HTTP 接口</text>
   <text class="note" x="148" y="305">认证 · 配置 · 查询</text>
-  <text x="342" y="275">调度与串行执行</text>
-  <text class="note" x="342" y="305">手动 · 定时 · 取消</text>
+  <text x="342" y="275">多计划调度</text>
+  <text class="note" x="342" y="305">同刻合并 · 串行执行</text>
   <text x="536" y="275">报告解析</text>
   <text class="note" x="536" y="305">三网延迟 · 握手率</text>
   <rect class="box" x="45" y="422" width="258" height="129" rx="10"/>
@@ -42,7 +42,7 @@
   <text class="note" x="174" y="518">每项启动独立进程</text>
   <rect class="box" x="382" y="422" width="258" height="129" rx="10"/>
   <text class="head" x="511" y="453">本地持久化存储</text>
-  <text x="511" y="485">设置 · 计划 · 任务摘要</text>
+  <text x="511" y="485">设置 · 计划列表 · 任务摘要</text>
   <text class="note" x="511" y="518">JSON 报告 · 运行日志</text>
   <rect x="693" y="145" width="245" height="433" rx="14" fill="#fff6e7" stroke="#dfcba5"/>
   <text class="head" x="815" y="176">第三方服务</text>

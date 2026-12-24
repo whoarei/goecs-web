@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-en="GoECS Web · Benchmarks">GoECS Web · 测评工作台</title>
+<link rel="stylesheet" href="/schedules.css">
 <style>
 *{box-sizing:border-box}
 :root{--nav:288px;--top:68px;--ink:#172b38;--teal:#087968;--muted:#617687;--rule:#dfe7eb}
@@ -217,6 +218,9 @@ button.destructive:hover{background:#952819}
  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4M3 21l5-1 12-12a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7"/></symbol>
 </svg>
 <aside id=sidebar hidden>
  <div class=brand>
@@ -252,8 +256,35 @@ button.destructive:hover{background:#952819}
 </div>
 <div id=formArea class=formPage hidden>
  <div class=pageHeading>
-  <button class="link returnLink" onclick="navigate('dashboard')"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-en="Back to benchmarks">返回工作台</span></button>
+  <button id=backToBoard class="link returnLink" onclick="navigate('dashboard')"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-en="Back to benchmarks">返回工作台</span></button>
+  <button id=backToSchedules class="link returnLink" onclick="cancelPlan()" hidden><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg><span data-en="Back to schedules">返回计划列表</span></button>
   <span id=unsaved class=muted hidden data-en="Unsaved changes">有未保存的更改</span>
+  <span id=planZone class=muted hidden></span>
+ </div>
+ <div id=scheduleOverview hidden>
+  <section class=timeline>
+   <div class="row scheduleHead">
+    <div class=cluster><h2 data-en="Schedule preview">调度预览</h2><small id=scheduleTotal></small></div>
+    <div class=cluster>
+     <div class=dayPicker role=group>
+      <button data-day="0" aria-pressed=true data-en="Today">今天</button>
+      <button data-day="1" aria-pressed=false data-en="Tomorrow">明天</button>
+     </div>
+     <button class=planIcon id=foldTimeline aria-expanded=true aria-controls="timelinePlot mergeInfo"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </div>
+   </div>
+   <div id=timelinePlot></div>
+   <div id=mergeInfo></div>
+  </section>
+  <section class=scheduleTable>
+   <div class="row scheduleHead">
+    <div class=cluster><h2 data-en="Schedules">计划列表</h2><small id=scheduleCount></small></div>
+    <button class=primary id=addSchedule><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New schedule">新建计划</span></button>
+   </div>
+   <div id=planNotice class=row role=status hidden><span></span><button id=undoPlan class=link data-en="Undo" hidden>撤销</button></div>
+   <div id=scheduleList></div>
+  </section>
+  <div class=muted data-en="Schedules due in the same minute share a run. Each test runs once. If another run is active, the entire batch is skipped.">同一分钟触发的计划合并执行，重复项目只测一次。已有测评在运行时跳过本轮。</div>
  </div>
  <form id=newPage hidden novalidate><fieldset>
   <div class=picker></div>
@@ -266,9 +297,10 @@ button.destructive:hover{background:#952819}
  <form id=schedulePage hidden novalidate><fieldset>
   <section>
    <div class=row>
-    <h2 id=planKind>定时计划</h2>
+    <div class=cluster><h2 id=planEditorTitle>定时计划</h2><small id=planKind></small></div>
     <label class=checkLine><input type=checkbox id=enable><span data-en="Enable schedule">启用定时测评</span></label>
    </div>
+   <label class=planNameLabel><span data-en="Schedule name">计划名称</span><input id=planName type=text required maxlength=40 autocomplete=off></label>
    <div class="row zoneField">
     <label for=scheduleZone data-en="Time zone">时区</label>
     <div class=cluster><select id=scheduleZone></select><button type=button class="link useDeviceZone" data-en="Use device time zone">使用设备时区</button></div>
@@ -299,13 +331,19 @@ button.destructive:hover{background:#952819}
     </div>
    </div>
    <p id=windowPreview class=countLabel role=status></p>
+   <div class="row planOverlap" id=planOverlap hidden><span></span><button type=button id=shiftPlan data-en="Shift by 5 min">推迟 5 分钟</button></div>
    <p class=muted data-en="Under 24 hours repeats daily. Longer windows run once and stop at the end. No end keeps running until disabled. Busy runs are skipped.">不足 24 小时每天重复。持续 24 小时及以上时连续执行，到期自动停用。不限时计划持续到手动停用。已有任务运行时跳过本轮。</p>
   </section>
   <div class=picker></div>
-  <div class=formActions>
+  <div class=formActions id=planActions>
+   <button type=button class="link danger" id=removePlan hidden><svg class=icon aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Delete schedule">删除计划</span></button>
    <span role=status class=feedback></span>
    <button type=button class=reset data-en="Revert changes">撤销更改</button>
-   <button type=submit class=primary data-en="Save schedule">保存计划</button>
+   <button type=button onclick="cancelPlan()" data-en="Cancel">取消</button>
+   <button type=submit class=primary id=savePlan>保存计划</button>
+  </div>
+  <div class="row planQuestion" id=planQuestion hidden>
+   <span></span><div class=cluster><button type=button id=planContinue data-en="Keep editing">继续编辑</button><button type=button class=destructive id=planConfirm></button></div>
   </div>
  </fieldset></form>
  <form id=settingsPage hidden novalidate><fieldset>
@@ -392,6 +430,7 @@ button.destructive:hover{background:#952819}
   <div class=moduleGroup><h3 data-en="IP and services">IP 与服务</h3><div class=checks></div></div>
  </section>
 </template>
+<script src="/schedules.js"></script>
 <script>
 const $=id=>document.getElementById(id),namesZH={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
 const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'China Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
@@ -441,7 +480,11 @@ function syncPage(){
  }
  $('dashboardPage').hidden=page!=='dashboard'
  $('formArea').hidden=page==='dashboard'
- for(const [key,form] of Object.entries(formPages))form.hidden=key!==page
+ const editing=page==='schedule'&&!!planDraft
+ $('backToBoard').hidden=editing
+ $('backToSchedules').hidden=!editing
+ $('scheduleOverview').hidden=$('planZone').hidden=page!=='schedule'||editing
+ for(const [key,form] of Object.entries(formPages))form.hidden=key!==page||(key==='schedule'&&!editing)
 }
 for(const button of navButtons)button.onclick=()=>navigate(button.dataset.page)
 history.scrollRestoration='manual'
@@ -533,6 +576,7 @@ function updateZoneClock(){
  const now=new Date()
  $('zoneName').textContent=displayClock.zone+' · '+displayClock.offset(now)
  if(!state.Settings||!['settings','schedule'].includes(page))return
+ if(page==='schedule'&&!planDraft){renderSchedules(now);return}
  const form=formPages[page],zone=$(page+'Zone').value
  const clock=clockFor(zone)
  if(page==='schedule'&&followStart&&!form.querySelector('fieldset').disabled){
@@ -550,10 +594,10 @@ function updateZoneClock(){
  form.querySelector('.zonePreview').textContent=live+' · '+clock.time(now)+' · '+clock.offset(now)
  const warning=form.querySelector('.zoneChanged')
  warning.hidden=zone===lastSaved.zone
- warning.textContent=t('保存后将从 '+lastSaved.zone+' 切换至 '+zone+'，计划钟点不变，历史和图表也会按新时区显示。','Saving switches from '+lastSaved.zone+' to '+zone+' for schedules, history and charts. Scheduled hours stay unchanged.')
+ warning.textContent=t('保存后所有计划、历史和图表都将从 '+lastSaved.zone+' 切换至 '+zone+'，各计划钟点不变。','Saving switches from '+lastSaved.zone+' to '+zone+' for all schedules, history and charts. Scheduled hours stay unchanged.')
 }
 setInterval(updateZoneClock,1000)
-const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+(t(labels[s],s)||escapeHTML(s))+'</span>'
 async function api(url,body,signal){
  const res=await fetch('/'+url,{method:body?'POST':'GET',headers:{'X-Goecs':'1'},body:JSON.stringify(body),signal})
@@ -579,7 +623,7 @@ function openCleanup(singleID){
  $('onlyFiles').disabled=candidates.every(r=>r.FilesCleared)
  $('onlyFiles').checked=!singleID&&!$('onlyFiles').disabled
  $('wholeRuns').checked=!$('onlyFiles').checked
- $('pickList').innerHTML=candidates.map((r,i)=>'<label><input type=checkbox value="'+i+'" '+(singleID?'checked':'')+'><span>'+runTime(r)+'</span><small>'+(r.FilesCleared?t('文件已清理','Files removed'):t(r.Source,r.Source==='手动'?'Manual':'Scheduled')+' · '+r.Steps.length+t(' 项',' tests'))+'</small></label>').join('')
+ $('pickList').innerHTML=candidates.map((r,i)=>'<label><input type=checkbox value="'+i+'" '+(singleID?'checked':'')+'><span>'+runTime(r)+'</span><small>'+(r.FilesCleared?t('文件已清理','Files removed'):runSource(r)+' · '+r.Steps.length+t(' 项',' tests'))+'</small></label>').join('')
  editCleanup()
  $('cleanup').showModal()
 }
@@ -690,13 +734,6 @@ function updateConsent(){
 // Keep whole days in the duration even when the clock wraps past midnight.
 const dayMinutes=24*60
 let followStart=false
-function defaultWindow(plan){
- // A disabled installation from before the duration fields has this preset.
- return !plan.Enabled&&!plan.Configured&&(
-  !plan.Start||!plan.End||
-  (plan.Start==='18:00'&&plan.End==='23:59'&&plan.Interval===30&&plan.Items.join()===presets.peak.join())
- )
-}
 function clockMinutes(value){
  const [hours,minutes]=value.split(':').map(Number)
  return hours*60+minutes
@@ -743,7 +780,7 @@ function addDays(date,days){
  return Number.isFinite(d.getTime())?d.toISOString().split('T')[0]:dayLabel(days)
 }
 function previewDate(start){
- const plan=state.Plan
+ const plan=planDraft
  if(plan.Enabled&&plan.StartDate&&plan.Start===start)return plan.StartDate
  const now=clockFor($('scheduleZone').value).time(new Date())
  return addDays(now.slice(0,10),start<now.slice(11,16)?1:0)
@@ -761,6 +798,7 @@ function timeError(start,end,interval){
  return ''
 }
 function updateWindowPreview(){
+ if(!planDraft)return
  const start=$('start').value,end=$('end').value,interval=Number($('interval').value)
  const unlimited=$('unlimited').checked,duration=durationValue()
  const continuous=unlimited||duration>=dayMinutes
@@ -773,13 +811,18 @@ function updateWindowPreview(){
  $('windowPreview').className=error?'danger':'countLabel'
  const preview=error||scheduleLabel(start,end,interval,duration,unlimited,continuous?previewDate(start):'')
  if($('windowPreview').textContent!==preview)$('windowPreview').textContent=preview
+ previewOverlaps(error,start,interval,duration,unlimited)
  formPages.schedule.querySelector('[type=submit]').disabled=!!error
 }
 function updateForm(key){
  const form=formPages[key]
  if(key==='settings')updateConsent()
  else updatePicker(form)
- if(key==='schedule')updateWindowPreview()
+ if(key==='schedule'&&planDraft){
+  $('planEditorTitle').textContent=planDraft.ID?t('编辑计划','Edit schedule'):planDraft.Start?t('复制计划','Copy schedule'):t('新建计划','New schedule')
+  $('savePlan').textContent=planDraft.ID?t('保存计划','Save schedule'):t('创建计划','Create schedule')
+  updateWindowPreview()
+ }
  $('unsaved').hidden=page==='dashboard'||page==='new'||!dirty.has(page)
 }
 function resetDraft(key){
@@ -790,12 +833,15 @@ function resetDraft(key){
   $('upload').checked=state.Settings.Upload
   $('acceptUpload').checked=false
  }else if(key==='schedule'){
-  const plan=state.Plan
+  const plan=planDraft
+  $('planName').value=plan.Name
+  $('removePlan').hidden=!plan.ID
+  closePlanQuestion()
   choose(form,plan.Items)
   $('enable').checked=plan.Enabled
   $('unlimited').checked=!!plan.Unlimited
   $('interval').value=plan.Interval||30
-  if(defaultWindow(plan)){
+  if(!plan.Start){
    setDuration(6*60)
    setStartNow()
   }else{
@@ -814,6 +860,7 @@ function resetDraft(key){
 }
 for(const [key,form] of Object.entries(formPages)){
  function changed(){
+  if(key==='schedule')closePlanQuestion()
   dirty.add(key)
   feedback(form)
   updateForm(key)
@@ -852,8 +899,12 @@ for(const [key,form] of Object.entries(formPages)){
 const lastSaved={}
 function syncForms(){
  syncZones()
- const values={new:presets.peak,schedule:state.Plan,settings:state.Settings}
+ const values={new:presets.peak,settings:state.Settings}
  for(const key of Object.keys(formPages)){
+  if(key==='schedule'){
+   if(planDraft)updateForm(key)
+   continue
+  }
   if(lastSaved.language!==state.Settings.Language)feedback(formPages[key])
   const value=JSON.stringify(values[key])
   if(lastSaved[key]!==value&&!dirty.has(key))resetDraft(key)
@@ -864,7 +915,7 @@ function syncForms(){
 }
 async function submitForm(key){
  const form=formPages[key],fields=form.querySelector('fieldset')
- if(fields.disabled)return
+ if(fields.disabled||(key==='schedule'&&(!planDraft||!$('planQuestion').hidden)))return
  const fail=message=>feedback(form,message,true)
  let payload
  if(key==='settings'){
@@ -879,27 +930,32 @@ async function submitForm(key){
    const error=timeError(Start,End,Interval)
    if(error)return fail(error)
    const Unlimited=$('unlimited').checked
-   payload={Items,Start,End,Interval,Enabled:$('enable').checked,Unlimited,DurationMinutes:Unlimited?0:durationValue()}
+   const Name=$('planName').value.trim()
+   if(!Name){$('planName').focus();return fail(t('请填写计划名称。','Enter a schedule name.'))}
+   payload={ID:planDraft.ID,Revision:planDraft.Revision,Name,Items,Start,End,Interval,Enabled:$('enable').checked,Unlimited,DurationMinutes:Unlimited?0:durationValue()}
   }
  }
  if(key!=='new'&&$(key+'Zone').value!==lastSaved.zone)payload.TimeZone=$(key+'Zone').value
- const endpoint={new:'run',schedule:'plan',settings:'settings'}[key]
+ const endpoint={new:'run',schedule:'plans',settings:'settings'}[key]
  fields.disabled=true
  feedback(form,key==='new'?t('正在启动…','Starting…'):t('正在保存…','Saving…'))
  try{
-  await api(endpoint,payload)
+  const response=await api(endpoint,payload)
   dirty.delete(key)
   if(key==='new')selectedRunID=''
-  if(key==='schedule')followStart=false
+  if(key==='schedule'){
+   await finishPlan(response,t('已保存「'+payload.Name+'」','Saved “'+payload.Name+'”'))
+   return
+  }
   await refresh()
   if(key==='new'){
    resetDraft('new')
    if(page==='new')navigate('dashboard',{detail:true})
   }else{
    updateForm(key)
-   if(page===key)feedback(form,key==='settings'?t('设置已保存。','Settings saved.'):t('定时计划已保存。','Schedule saved.'))
+   if(page===key)feedback(form,t('设置已保存。','Settings saved.'))
   }
- }catch(e){fail(e.message.trim()==='invalid_time_zone'?t('服务器不支持此时区，请选择其他时区。','Unsupported time zone. Choose another.'):e.message)}
+ }catch(e){fail(planError(e))}
  finally{fields.disabled=false}
 }
 function trend(){
@@ -936,8 +992,9 @@ function render(){
  syncForms()
  $('policy').textContent=policy(state.Settings)
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
- const runs=state.Runs,p=state.Plan
- $('plan').textContent=(p.Enabled?scheduleLabel(p.Start,p.End,p.Interval,p.DurationMinutes,p.Unlimited,p.StartDate):t('定时计划未开启','Schedule off'))+' · '+(state.Settings.TimeZone||defaultZone)
+ const runs=state.Runs,activePlans=state.Plans.filter(p=>p.Enabled)
+ const p=activePlans[0]
+ $('plan').textContent=(!p?t('定时计划未开启','Schedules off'):activePlans.length===1?p.Name+' · '+scheduleLabel(p.Start,p.End,p.Interval,p.DurationMinutes,p.Unlimited,p.StartDate):t(activePlans.length+' 个计划已启用',activePlans.length+' schedules enabled'))+' · '+(state.Settings.TimeZone||defaultZone)
  $('trend').innerHTML=trend()
  $('count').textContent=runs.length+t(' 次',' runs')
  $('manage').disabled=!runs.some(r=>r.Status!=='running')
@@ -945,7 +1002,7 @@ function render(){
  selectedRunID=r?.ID||''
  const history=runs.map(run=>{
   const active=page==='dashboard'&&run.ID===selectedRunID
-  const source=t(escapeHTML(run.Source),run.Source==='手动'?'Manual':'Scheduled')
+  const source=runSource(run)
   return '<button class="history '+(active?'selected':'')+'" aria-current="'+active+'" data-id="'+run.ID+'"><div class=row>'+stamp(run)+badge(run.Status)+'</div><small>'+source+' · '+run.Steps.length+t(' 个项目',' tests')+(run.FilesCleared?t(' · 仅摘要',' · Summary only'):'')+'</small></button>'
  }).join('')||'<p>'+t('暂无记录','No runs yet')+'</p>'
  if(history!==historyHTML){
@@ -961,6 +1018,7 @@ function render(){
  const n=r.Steps.filter(s=>!['running','waiting','skipped','interrupted','canceled'].includes(s.Status)).length
  let html='<div class=row><h2>'+stamp(r)+'　'+badge(r.Status)+'</h2><div>'+n+' / '+r.Steps.length+t(' 项已结束 ',' tests finished ')+(r.Status=='running'?'<button onclick="cancelRun()">'+t('停止','Stop')+'</button>':'')+'</div></div><div class=bar><div style="width:'+100*n/r.Steps.length+'%"></div></div>'
  html+='<div class=row><p>'+displayClock.offset(new Date(r.Start))+' · '+policy(r.Settings)+'</p>'+(r.Status==='running'?'':'<button class="link danger" onclick="openCleanup(selectedRunID)">'+t('删除本次数据','Delete run data')+'</button>')+'</div>'
+ if(r.Triggers?.length)html+='<p class=triggerSource>'+t('触发计划','Schedules')+' · '+r.Triggers.map(ref=>escapeHTML(ref.Name)+' ('+ref.Items.map(k=>names[k]).join(', ')+')').join(' + ')+'</p>'
  if(r.FilesCleared)html+='<p>'+t('本次报告和日志已清理，仅保留测评摘要。','Reports and logs removed. Only the summary remains.')+'</p>'
  if(r.Success)html+='<p>'+t('TCP 目标握手成功率','TCP handshake success')+'　<b>'+r.Success+'</b></p>'
  if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{
@@ -1097,5 +1155,6 @@ async function refresh(){
  if(data!==prev){state=JSON.parse(data);state.Runs??=[];render();prev=data}
  }catch(e){$('notice').textContent=t('读取失败 ','Could not load ')+e.message}
 }
+initSchedules()
 refresh();setInterval(refresh,2000)
 </script></html>

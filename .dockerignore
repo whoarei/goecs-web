@@ -2,4 +2,6 @@
 !*.go
 !go.mod
 !index.html
+!schedules.js
+!schedules.css
 !engine.sh

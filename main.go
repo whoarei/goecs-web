@@ -26,10 +26,18 @@ import (
 //go:embed index.html
 var page []byte
 
+//go:embed schedules.js
+var schedulesJS []byte
+
+//go:embed schedules.css
+var schedulesCSS []byte
+
 var modules = strings.Fields("basic cpu memory disk ping tcp backtrace nt3 speed security ut email web tgdc")
 var aliases = map[string]string{"basic": "basics", "ut": "media", "nt3": "routes"}
 
 type Plan struct {
+	ID, Name        string
+	Revision        uint64
 	Items           []string
 	Start, End      string
 	DurationMinutes int64  `json:",omitempty"`
@@ -45,7 +53,8 @@ type Step struct {
 }
 type Run struct {
 	Settings           Settings
-	FilesCleared       bool `json:",omitempty"`
+	Triggers           []PlanRef `json:",omitempty"`
+	FilesCleared       bool      `json:",omitempty"`
 	ID, Status, Source string
 	Start              time.Time
 	Steps              []Step
@@ -54,7 +63,7 @@ type Run struct {
 }
 type State struct {
 	Settings Settings
-	Plan     Plan
+	Plans    []Plan
 	Runs     []*Run
 }
 
@@ -75,10 +84,14 @@ func loadZone(name string) (*time.Location, error) {
 }
 
 func loadState(b []byte) (State, error) {
-	var next State
-	if err := json.Unmarshal(b, &next); err != nil {
+	var stored struct {
+		State
+		Plan *Plan // pre-multiple-schedule format, never written back
+	}
+	if err := json.Unmarshal(b, &stored); err != nil {
 		return State{}, err
 	}
+	next := stored.State
 	// Earlier versions always used Chinese with report upload disabled.
 	if next.Settings.Language == "" && !next.Settings.Upload {
 		next.Settings.Language = "zh"
@@ -86,16 +99,14 @@ func loadState(b []byte) (State, error) {
 	if next.Settings.TimeZone == "" {
 		next.Settings.TimeZone = defaultTimeZone
 	}
-	if (next.Settings.Language != "zh" && next.Settings.Language != "en") || !next.Plan.valid() {
-		return State{}, fmt.Errorf("invalid settings or plan")
+	if next.Settings.Language != "zh" && next.Settings.Language != "en" {
+		return State{}, fmt.Errorf("invalid settings")
 	}
 	if _, err := loadZone(next.Settings.TimeZone); err != nil {
 		return State{}, err
 	}
-	if next.Plan.Enabled && next.Plan.continuous() {
-		if _, err := time.Parse(time.DateOnly, next.Plan.StartDate); err != nil {
-			return State{}, err
-		}
+	if err := next.loadPlans(stored.Plan); err != nil {
+		return State{}, err
 	}
 	for _, r := range next.Runs {
 		if r == nil {
@@ -224,12 +235,12 @@ func persist() {
 		log.Printf("save: %v", err)
 	}
 }
-func launch(items []string, source string) error {
+func launch(items []string, source string, triggers ...PlanRef) error {
 	if stop != nil || root.Err() != nil {
 		return fmt.Errorf("已有任务正在执行")
 	}
 	now := time.Now()
-	r := &Run{ID: strconv.FormatInt(now.UnixNano(), 10), Start: now, Status: "running", Source: source, Settings: state.Settings}
+	r := &Run{ID: strconv.FormatInt(now.UnixNano(), 10), Start: now, Status: "running", Source: source, Settings: state.Settings, Triggers: triggers}
 	for _, k := range items {
 		r.Steps = append(r.Steps, Step{Key: k, Status: "waiting"})
 	}
@@ -455,9 +466,18 @@ func handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if r.URL.Path == "/" {
+	switch r.URL.Path {
+	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
+		return
+	case "/schedules.js":
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write(schedulesJS)
+		return
+	case "/schedules.css":
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write(schedulesCSS)
 		return
 	}
 	if r.Header.Get("X-Goecs") != "1" {
@@ -506,51 +526,54 @@ func handler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid language or upload option", 400)
 			return
 		}
-		next := state.Settings
-		next.Language, next.Upload = input.Language, *input.Upload
-		savePreferences(w, next, state.Plan, input.TimeZone)
-		return
-	}
-	var p struct {
-		Plan
-		TimeZone *string
-	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || !p.valid() {
-		http.Error(w, "请检查项目、时间和间隔", 400)
+		next := state
+		next.Settings.Language, next.Settings.Upload = input.Language, *input.Upload
+		if input.TimeZone != nil {
+			next.Settings.TimeZone = *input.TimeZone
+			if _, err := loadZone(next.Settings.TimeZone); err != nil {
+				http.Error(w, "invalid_time_zone", 400)
+				return
+			}
+		}
+		savePreferences(w, next)
 		return
 	}
 	switch r.URL.Path {
 	case "/run":
+		var p Plan
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p) != nil || !p.valid() {
+			http.Error(w, "请检查项目、时间和间隔", 400)
+			return
+		}
 		if err := launch(p.Items, "手动"); err != nil {
 			http.Error(w, err.Error(), 409)
 		}
-	case "/plan":
-		// A saved (even disabled) window must not follow the current time.
-		p.Configured = true
-		savePreferences(w, state.Settings, p.Plan, p.TimeZone)
+	case "/plan", "/plans", "/plans/toggle", "/plans/delete":
+		handlePlan(w, r)
+	case "/plans/undo":
+		undoPlan(w, r)
 	default:
 		http.NotFound(w, r)
 	}
 }
 
-// Both forms edit the same zone. Omitting it keeps the current value for
-// older clients and for drafts where only unrelated fields were changed.
-func savePreferences(w http.ResponseWriter, settings Settings, plan Plan, name *string) {
-	if name != nil {
-		settings.TimeZone = *name
+// The caller holds mu. Keep the old state (including active run pointers)
+// intact until the replacement has reached disk.
+func savePreferences(w http.ResponseWriter, next State) bool {
+	err := prepareState(next)
+	if err == nil {
+		err = os.Rename("state.tmp", "state.json")
 	}
-	zone, err := loadZone(settings.TimeZone)
 	if err != nil {
-		http.Error(w, "invalid_time_zone", 400)
-		return
+		log.Printf("save preferences: %v", err)
+		http.Error(w, "save_failed", 500)
+		return false
 	}
-	plan.anchor(state.Plan, time.Now().In(zone))
-	previous := state
-	state.Settings, state.Plan = settings, plan
-	if err := save(); err != nil {
-		state = previous
-		http.Error(w, err.Error(), 500)
+	if state.Settings.TimeZone != next.Settings.TimeZone {
+		undo = nil
 	}
+	state = next
+	return true
 }
 
 func schedule() {
@@ -573,20 +596,7 @@ func schedule() {
 					continue
 				}
 			}
-			due, expired := state.Plan.timing(t, zone)
-			if expired {
-				state.Plan.Enabled = false
-				state.Plan.StartDate = ""
-				persist()
-			}
-			if minute := t.Unix() / 60; minute != last && due {
-				last = minute
-				if len(state.Runs) == 0 || state.Runs[0].Start.Unix()/60 != minute {
-					if err := launch(state.Plan.Items, "定时"); err != nil {
-						log.Print(err)
-					}
-				}
-			}
+			scheduleTick(t, zone, &last)
 			mu.Unlock()
 		}
 	}
@@ -605,9 +615,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Until the first save, the browser previews the current local minute
-	// and a six-hour window in the chosen time zone.
-	state.Plan = Plan{Items: []string{"ping", "tcp", "backtrace"}, Interval: 30}
+	state.Plans = []Plan{}
 	state.Settings = Settings{Language: "zh", TimeZone: defaultTimeZone}
 	if b, e := os.ReadFile("state.json"); e == nil {
 		state, err = loadState(b)

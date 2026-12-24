@@ -1,0 +1,306 @@
+// All scheduling decisions belong to the server. The browser projects the
+// same calendar-minute rules for the list and the unsaved editor.
+let planDraft=null,previewDay=0,folded=false,showMerge=false,planViewKey='',undoToken='',planBusy=false
+const planColors=['#0c9780','#397fda','#805cc8','#c95879','#238da9','#758d2e']
+const planIcon=name=>'<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"/></svg>'
+const shortClock=m=>String(Math.floor(m%1440/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+const localDay=date=>Date.parse(date+'T00:00:00Z')/60000
+const planLength=p=>p.Unlimited?Infinity:p.DurationMinutes||(clockMinutes(p.End)-clockMinutes(p.Start)+dayMinutes)%dayMinutes
+function runSource(run){
+ if(run.Triggers?.length)return escapeHTML(run.Triggers.map(ref=>ref.Name).join(' + '))
+ return t(escapeHTML(run.Source),run.Source==='手动'?'Manual':'Scheduled')
+}
+
+// Keep the x-axis in local clock time but group by actual Unix minute. A
+// spring gap has no matching instant, a repeated autumn minute can have two.
+function calendar(clock,now){
+ const today=localDay(clock.time(now).slice(0,10))
+ const local=minute=>Date.parse(clock.time(new Date(minute*60000)).slice(0,16).replace(' ','T')+'Z')/60000
+ const offsets=new Set()
+ for(let m=today-1440;m<=today+4*1440;m+=720)offsets.add(local(m)-m)
+ const cache=new Map()
+ function instants(wall){
+  if(!cache.has(wall)){
+   const times=[...offsets].map(off=>wall-off)
+   cache.set(wall,times.length===1?times:times.filter(u=>local(u)===wall))
+  }
+  return cache.get(wall)
+ }
+ return {today,instants}
+}
+
+function dayWindow(p,day,cal){
+ const slots=[],blocks=[]
+ const start=clockMinutes(p.Start),len=planLength(p)
+ const starts=len>=dayMinutes?[localDay(p.StartDate)+start]:[day-dayMinutes+start,day+start]
+ for(const first of starts){
+  const from=Math.max(first,day),to=Math.min(first+len,day+dayMinutes)
+  if(from>=to)continue
+  blocks.push([from-day,to-day])
+  for(let wall=first+Math.ceil((from-first)/p.Interval)*p.Interval;wall<to;wall+=p.Interval){
+   for(const minute of cal.instants(wall))slots.push({minute,at:wall-day})
+  }
+ }
+ slots.sort((a,b)=>a.minute-b.minute)
+ return {slots,blocks}
+}
+
+function daySchedule(plans,cal,offset){
+ const rows=[],times=new Map()
+ for(const [i,p] of plans.entries()){
+  if(!p.Enabled)continue
+  const row={p,i,...dayWindow(p,cal.today+offset*dayMinutes,cal)}
+  rows.push(row)
+  for(const {minute,at} of row.slots){
+   if(!times.has(minute))times.set(minute,{at,minute,plans:[]})
+   times.get(minute).plans.push(p)
+  }
+ }
+ const shared=[...times.values()].filter(s=>s.plans.length>1).sort((a,b)=>a.minute-b.minute)
+ return {rows,times,shared}
+}
+
+function nextSlot(p,cal,now){
+ if(!p.Enabled)return t('已停用','Off')
+ const minute=Math.floor(now.getTime()/60000)
+ const labels=[t('今天','Today'),t('明天','Tomorrow'),t('后天','In 2 days')]
+ for(let d=0;d<labels.length;d++){
+  const result=dayWindow(p,cal.today+d*dayMinutes,cal).slots.find(s=>s.minute>=minute)
+  if(result)return labels[d]+' '+shortClock(result.at)
+ }
+ return '—'
+}
+
+function slotTimes(slots,limit=2){
+ return slots.slice(0,limit).map(s=>shortClock(s.at)).join(t('、',', '))+
+  (slots.length>limit?t(' 等 '+slots.length+' 个时刻',' and '+(slots.length-limit)+' more'):'')
+}
+
+function renderTimeline(view){
+ const {rows,times,shared}=view
+ const total=rows.reduce((n,r)=>n+r.slots.length,0)
+ $('scheduleTotal').textContent=shared.length?t(total+' 次触发 · 合并后 '+times.size+' 次测评',total+' triggers · '+times.size+' runs after merging'):t('全天 '+total+' 次测评',total+' runs all day')
+ for(const b of document.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',Number(b.dataset.day)===previewDay)
+ $('foldTimeline').setAttribute('aria-expanded',!folded)
+ $('foldTimeline').setAttribute('aria-label',folded?t('展开时间轴','Expand timeline'):t('收起时间轴','Collapse timeline'))
+ $('timelinePlot').hidden=$('mergeInfo').hidden=folded
+ const ticks=Array.from({length:9},(_,i)=>i*3)
+ const axis=ticks.map(h=>'<span class="tick'+(h%6?' minor':'')+'" style="left:'+h*100/24+'%">'+String(h).padStart(2,'0')+'<span>:00</span></span>').join('')
+ const grid=ticks.map(h=>'<i class="gridline'+(h%6?' minor':'')+'" style="left:'+h*100/24+'%"></i>').join('')
+ const pct=m=>m*100/dayMinutes+'%'
+ const lines=rows.map(({p,i,blocks,slots})=>{
+  const bars=blocks.map(([a,b])=>'<span class=slotBar style="left:'+pct(a)+';width:'+pct(b-a)+'"></span>').join('')
+  const hits=slots.map(s=>'<i style="left:'+pct(s.at)+'" class="slotPoint'+(times.get(s.minute).plans.length>1?' simultaneous':'')+'"></i>').join('')
+  const label=escapeHTML(p.Name)
+  return '<button class="planLane" data-op="edit" data-id="'+escapeHTML(p.ID)+'" style="--key:'+planColors[i%planColors.length]+'" title="'+label+' · '+slotTimes(slots,12)+'"><span class=laneName><i class=planDot></i><span>'+label+'</span></span>'+
+   '<span aria-hidden=true class="laneTrack'+(p.Interval<25?' dense':'')+'">'+grid+bars+hits+'</span><span class=laneTotal>'+slots.length+t(' 次','×')+'</span></button>'
+ }).join('')
+ $('timelinePlot').innerHTML=lines?'<div class=planAxis aria-hidden=true><div>'+axis+'</div></div>'+lines:'<div class="muted planEmpty">'+t('暂无启用的计划','No enabled schedules')+'</div>'
+ if(!shared.length){$('mergeInfo').replaceChildren();showMerge=false;return}
+ const grouped=new Map()
+ for(const s of shared){
+  const key=JSON.stringify(s.plans.map(p=>p.ID))
+  if(!grouped.has(key))grouped.set(key,[])
+  grouped.get(key).push(s)
+ }
+ const details=[...grouped.values()].map(slots=>{
+  const plans=slots[0].plans,last=plans.at(-1)
+  const keys=plans.flatMap(p=>p.Items),unique=[...new Set(keys)]
+  const removed=keys.length-unique.length
+  return '<div class="row mergeDetail"><div><b>'+plans.map(p=>escapeHTML(p.Name)).join(' + ')+'</b><small>'+slotTimes(slots,6)+' · '+
+   t('每次合并为 '+unique.length+' 项',unique.length+' tests per run')+(removed?t('，去掉 '+removed+' 个重复项',' · '+removed+' duplicates removed'):'')+
+   '</small><small>'+unique.map(k=>names[k]).join(t('、',', '))+'</small></div><button data-op="shift" data-id="'+escapeHTML(last.ID)+'">'+
+   t('将「'+escapeHTML(last.Name)+'」推迟 5 分钟','Shift “'+escapeHTML(last.Name)+'” by 5 min')+planIcon('arrow')+'</button></div>'
+ }).join('')
+ $('mergeInfo').innerHTML='<button class=mergeButton data-op=merge aria-expanded="'+showMerge+'"><span><i></i>'+slotTimes(shared)+t(' 有计划同时触发',' · simultaneous triggers')+'</span><span>'+
+  (showMerge?t('收起详情','Hide details'):t('查看合并','View merge'))+planIcon('arrow')+'</span></button>'+(showMerge?details:'')
+}
+
+function planPeriod(p){
+ if(p.Unlimited)return p.Start+t(' 起 · 不限时',' · No end')
+ if(p.DurationMinutes>=dayMinutes){
+  const min=p.DurationMinutes%60
+  return p.Start+t(' 起 · ',' · ')+Math.floor(p.DurationMinutes/60)+t(' 小时',' h')+(min?' '+min+t(' 分',' min'):'')
+ }
+ return p.Start+' – '+(p.End<p.Start?'<em>'+t('次日','next day')+'</em> ':'')+p.End
+}
+function renderPlanList(cal,now){
+ const plans=state.Plans
+ $('scheduleCount').textContent=plans.filter(p=>p.Enabled).length+' / '+plans.length+t(' 已启用',' enabled')
+ const headings=[t('计划名称','Schedule'),t('执行时段','Window'),t('间隔','Interval'),t('下次触发','Next trigger'),t('启用','On'),t('操作','Actions')]
+ const head='<div class="scheduleRow scheduleLabels">'+headings.map(s=>'<span>'+s+'</span>').join('')+'</div>'
+ const rows=plans.map((p,i)=>{
+  const label=escapeHTML(p.Name),id=escapeHTML(p.ID)
+  const when=planPeriod(p),interval=p.Interval+t(' 分钟',' min'),next=nextSlot(p,cal,now)
+  const items=p.Items.map(k=>names[k])
+  const icon=(op,verb)=>'<button class=planIcon data-op="'+op+'" data-id="'+id+'" aria-label="'+verb+' '+label+'" title="'+verb+'">'+planIcon(op)+'</button>'
+  return '<div class="scheduleRow'+(p.Enabled?'':' disabledPlan')+'" style="--key:'+planColors[i%planColors.length]+'">'+
+   '<button class=planTitle data-op=edit data-id="'+id+'" title="'+label+' · '+items.join(', ')+'"><i class=planDot></i><span><strong>'+label+'</strong><small>'+items.slice(0,2).join(t('、',', '))+(items.length>2?' +'+(items.length-2):'')+'</small></span></button>'+
+   '<div class=planPeriod>'+when+'<small>'+interval+'</small></div><span>'+interval+'</span><span>'+next+'</span>'+
+   '<label class=toggleBox><input type=checkbox role=switch data-toggle="'+id+'" aria-label="'+t('启用','Enable')+' '+label+'" '+(p.Enabled?'checked':'')+'></label>'+
+   '<div class=planTools>'+icon('edit',t('编辑','Edit'))+icon('copy',t('复制','Copy'))+'</div>'+
+   '<div class=smallSchedule><span>'+when+'</span><span>'+interval+'</span><span>'+(p.Enabled?t('下次 ','Next '):'')+next+'</span></div></div>'
+ }).join('')
+ $('scheduleList').innerHTML=rows?head+rows:'<div class="muted planEmpty">'+t('暂无计划。新建计划后可在这里单独启停。','Create your first schedule to manage it here.')+'</div>'
+}
+
+function renderSchedules(now=new Date()){
+ if(page!=='schedule'||planDraft)return
+ const key=JSON.stringify([Math.floor(now/60000),state.Settings.Language,displayClock.zone,state.Plans,previewDay,folded,showMerge])
+ if(planViewKey===key)return
+ planViewKey=key
+ $('planZone').textContent=zoneLabel(displayClock.zone)+' · '+displayClock.offset(now)
+ const cal=calendar(displayClock,now)
+ renderTimeline(daySchedule(state.Plans,cal,previewDay))
+ renderPlanList(cal,now)
+}
+
+function previewOverlaps(error,start,interval,duration,unlimited){
+ const box=$('planOverlap')
+ box.hidden=true
+ if(error||!$('enable').checked)return
+ const others=state.Plans.filter(p=>p.ID!==planDraft.ID&&p.Enabled)
+ if(!others.length)return
+ const draft={Start:start,End:$('end').value,StartDate:previewDate(start),Interval:interval,DurationMinutes:duration,Unlimited:unlimited,Enabled:true}
+ const cal=calendar(clockFor($('scheduleZone').value),new Date())
+ for(const day of [previewDay,1-previewDay]){
+  const shared=daySchedule([...others,draft],cal,day).shared.filter(s=>s.plans.includes(draft))
+  if(!shared.length)continue
+  const peers=[...new Set(shared.flatMap(s=>s.plans.filter(p=>p!==draft).map(p=>p.Name)))].join(' + ')
+  const times=(day?t('明天','Tomorrow'):t('今天','Today'))+' '+slotTimes(shared,3)
+  box.querySelector('span').textContent=t(times+' 与「'+peers+'」同时触发，将合并测评。',times+' · Will merge with '+peers+'.')
+  box.hidden=false
+  break
+ }
+}
+
+function planError(e){
+ const code=e.message.trim()
+ if(code==='invalid_time_zone')return t('服务器不支持此时区，请选择其他时区。','Unsupported time zone. Choose another.')
+ if(code==='plan_changed')return t('计划已变化，请返回列表查看最新状态。','The schedule changed. Return to the list for the latest version.')
+ if(code==='invalid_plan')return t('请检查计划名称、项目、时间和间隔。','Check the name, tests, times and interval.')
+ if(code==='save_failed')return t('保存失败，请检查磁盘空间和权限。','Save failed. Check disk space and permissions.')
+ return e.message
+}
+
+function planNotice(message,token='',error=false){
+ undoToken=token
+ $('planNotice').hidden=!message
+ $('planNotice').classList.toggle('danger',error)
+ $('planNotice').querySelector('span').textContent=message
+ $('undoPlan').hidden=!token
+}
+function closePlanQuestion(){
+ $('planQuestion').hidden=true
+ $('planActions').hidden=false
+}
+function returnToPlans(){
+ dirty.delete('schedule')
+ followStart=false
+ planDraft=null
+ closePlanQuestion()
+ $('unsaved').hidden=page==='schedule'||!dirty.has(page)
+ planViewKey=''
+ if(page==='schedule'){
+  syncPage()
+  renderSchedules()
+  window.scrollTo(0,0)
+ }
+}
+function askPlan(remove){
+ $('planQuestion').hidden=false
+ $('planActions').hidden=true
+ $('planQuestion').querySelector('span').textContent=remove?t('删除「'+planDraft.Name+'」？已启动的测评和历史记录会保留。','Delete “'+planDraft.Name+'”? Active runs and history will be kept.'):t('放弃本次修改？','Discard changes?')
+ $('planConfirm').textContent=remove?t('确认删除','Delete'):t('放弃修改','Discard')
+ $('planConfirm').onclick=()=>remove?changePlan('delete',planDraft):returnToPlans()
+ $('planContinue').focus()
+}
+function cancelPlan(){
+ if(planBusy||$('schedulePage').querySelector('fieldset').disabled)return
+ if(dirty.has('schedule'))askPlan(false)
+ else returnToPlans()
+}
+function shiftPlan(){
+ followStart=false
+ $('start').value=shortClock(clockMinutes($('start').value)+5)
+ $('start').dispatchEvent(new Event('input',{bubbles:true}))
+}
+function openPlan(plan,op){
+ planNotice('')
+ if(op==='copy'){
+  let name,n=1
+  do{
+   const suffix=t(' 副本',' copy')+(n>1?' '+n:'')
+   name=plan.Name.slice(0,40-suffix.length)+suffix
+   n++
+  }while(state.Plans.some(p=>p.Name===name))
+  planDraft={...plan,ID:undefined,Revision:undefined,StartDate:'',Enabled:false,Name:name}
+ }else planDraft=plan||{Name:'',Enabled:true,Interval:30,Items:presets.peak}
+ syncPage()
+ resetDraft('schedule')
+ if(op==='shift')shiftPlan()
+ window.scrollTo(0,0)
+ $('planName').focus({preventScroll:true})
+}
+async function finishPlan(response,message){
+ const token=response?JSON.parse(response).Undo:''
+ if(planDraft)returnToPlans()
+ planNotice(message,token)
+ await refresh()
+}
+async function changePlan(op,p,enabled){
+ if(planBusy)return
+ planBusy=true
+ const field=$('schedulePage').querySelector('fieldset')
+ field.disabled=$('scheduleOverview').inert=true
+ try{
+  const payload=op==='undo'?{Undo:undoToken}:{ID:p.ID,Revision:p.Revision,Enabled:enabled}
+  const result=await api('plans/'+op,payload)
+  const msg=op==='undo'?t('已撤销上次计划修改。','Schedule change undone.'):
+   op==='delete'?t('已删除','Deleted'):enabled?t('已启用','Enabled'):t('已停用','Disabled')
+  await finishPlan(result,p?msg+' · '+p.Name:msg)
+ }catch(e){
+  if(planDraft){closePlanQuestion();feedback(formPages.schedule,planError(e),true)}
+  else planNotice(planError(e),'',true)
+  planViewKey=''
+  renderSchedules()
+  await refresh()
+ }finally{
+  field.disabled=$('scheduleOverview').inert=planBusy=false
+  if(op==='toggle'&&page==='schedule'&&!planDraft){
+   const toggle=[...$('scheduleList').querySelectorAll('[data-toggle]')].find(input=>input.dataset.toggle===p.ID)
+   toggle?.focus({preventScroll:true})
+  }
+ }
+}
+function initSchedules(){
+ $('addSchedule').onclick=()=>openPlan()
+ $('removePlan').onclick=()=>askPlan(true)
+ $('undoPlan').onclick=()=>changePlan('undo')
+ $('planContinue').onclick=closePlanQuestion
+ $('shiftPlan').onclick=shiftPlan
+ $('foldTimeline').onclick=()=>{folded=!folded;renderSchedules()}
+ for(const button of document.querySelectorAll('[data-day]'))button.onclick=()=>{previewDay=Number(button.dataset.day);renderSchedules()}
+ $('scheduleOverview').addEventListener('click',ev=>{
+  const button=ev.target.closest('button[data-op]')
+  if(!button)return
+  if(button.dataset.op==='merge'){
+   showMerge=!showMerge
+   renderSchedules()
+   $('mergeInfo').querySelector('button')?.focus({preventScroll:true})
+   return
+  }
+  const p=state.Plans.find(p=>p.ID===button.dataset.id)
+  if(p)openPlan(p,button.dataset.op)
+ })
+ $('scheduleList').onchange=ev=>{
+  const p=state.Plans.find(p=>p.ID===ev.target.dataset.toggle)
+  if(p)changePlan('toggle',p,ev.target.checked)
+ }
+ $('schedulePage').addEventListener('keydown',ev=>{
+  if(ev.key!=='Escape'||planBusy)return
+  ev.preventDefault()
+  if($('planQuestion').hidden)cancelPlan()
+  else closePlanQuestion()
+ })
+}
