@@ -188,13 +188,15 @@ const analysisView=(()=>{
  const seriesButtons=()=>document.querySelectorAll('#analysisPage [data-series]')
  const periodButtons=()=>document.querySelectorAll('#analysisPage [data-period]')
  function seriesFor(key){
-  const node=$('analysisNode').value,percentile=$('analysisMetric').value
-  const speed=r=>node?r.Speed?.Nodes?.[node]:r.Speed
+  const percentile=$('analysisMetric').value
   if(key==='ping')return ops.map((op,i)=>({label:carrier(op),color:colors[i],get:r=>latency(r,op,percentile)}))
-  if(key==='speed')return [
-   {label:t('metric.download'),color:colors[0],get:r=>speed(r)?.Download},
-   {label:t('metric.upload'),color:colors[1],get:r=>speed(r)?.Upload}
-  ]
+  if(key==='speed'){
+   const {point}=speedView.selection('analysis')
+   return [
+    {label:t('metric.download'),color:colors[0],get:r=>point(r)?.Download},
+    {label:t('metric.upload'),color:colors[1],get:r=>point(r)?.Upload}
+   ]
+  }
   if(key==='tcp')return [{label:t('metric.success'),color:colors[0],get:tcp}]
   return [{label:t('analysis.duration'),color:colors[0],get:duration}]
  }
@@ -214,9 +216,9 @@ const analysisView=(()=>{
   for(const button of seriesButtons())button.setAttribute('aria-pressed',button.dataset.series===metric)
   for(const button of periodButtons())button.setAttribute('aria-pressed',(button.dataset.period==='hour')===hourly)
   $('analysisMetric').hidden=metric!=='ping'
-  $('analysisNode').hidden=metric!=='speed'
+  $('analysisControls').hidden=metric!=='speed'
   const caption=document.querySelector('#analysisPage [data-series][aria-pressed=true]').textContent+
-   (metric==='ping'?' '+$('analysisMetric').value:'')+' ('+unit+')'
+   (metric==='ping'?' '+$('analysisMetric').value:metric==='speed'?' · '+speedView.selection('analysis').caption:'')+' ('+unit+')'
   const note=hourly?t('analysis.hourly'):
    t('analysis.chronological')
   $('analysisNote').textContent=caption+' · '+note
@@ -250,6 +252,7 @@ const analysisView=(()=>{
  function resetChart(){
   metric=''
   $('analysisNode').value=''
+  delete $('analysisControls').dataset.initial
   ui.message($('importError'))
  }
  function render(){
@@ -281,14 +284,12 @@ const analysisView=(()=>{
   }
   showTotals(all.length)
   showOutcomes()
-  const nodes=[...new Set(runs.flatMap(r=>Object.keys(r.Speed?.Nodes||{})))].sort()
   $('analysisMetric').setAttribute('aria-label',t('metric.percentile'))
-  $('analysisNode').setAttribute('aria-label',t('metric.node'))
-  setOptions($('analysisNode'),[['',t('metric.allNodes')],...nodes.map(n=>[n,n])])
+  speedView.filters('analysis',runs,state.Defaults.speed,()=>drawChart())
   const available=[]
   for(const button of seriesButtons()){
    const key=button.dataset.series
-   const valid=key==='duration'||seriesFor(key).some(s=>runs.some(r=>s.get(r)!=null))
+   const valid=key==='speed'?runs.some(r=>r.Speed):key==='duration'||seriesFor(key).some(s=>runs.some(r=>s.get(r)!=null))
    button.disabled=!valid
    if(valid)available.push(key)
   }
@@ -317,7 +318,7 @@ const analysisView=(()=>{
   $('useSystem').onclick=()=>{imported=null;resetChart();render()}
   for(const b of seriesButtons())b.onclick=()=>{metric=b.dataset.series;drawChart()}
   for(const b of periodButtons())b.onclick=()=>{hourly=b.dataset.period==='hour';drawChart()}
-  $('analysisMetric').onchange=$('analysisNode').onchange=()=>drawChart()
+  $('analysisMetric').onchange=()=>drawChart()
   $('sampleDetails').ontoggle=()=>{
    $('sampleSteps').innerHTML=sample&&$('sampleDetails').open?historyView.stepSummary(sample):''
   }

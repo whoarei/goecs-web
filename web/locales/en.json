@@ -136,7 +136,7 @@
     "test": "Test",
     "change": "Change",
     "largest": "{{carrier}} had the largest change in {{metric}}, from {{before}} to {{after}} ms.",
-    "bandwidth": "Bandwidth uses each run’s node medians.",
+    "bandwidth": "Both runs use the same node group and statistic.",
     "missing": "Missing readings are excluded. Node selection may differ.",
     "results": "Test results"
   },
@@ -179,7 +179,7 @@
     "validCount": "{{count}} valid",
     "readings": " ({{valid}} valid, {{missing}} missing)",
     "durationNote": "Duration sums test times per run.",
-    "speedNote": "Valid nodes may differ by run.",
+    "speedNote": "Each run is summarized by the selected group and statistic before comparing runs. Valid nodes may vary.",
     "pingNote": "Percentiles use China nodes per run. Missing readings do not measure packet loss.",
     "statsNote": "Table statistics exclude missing readings.",
     "variants": "For multiple variants, only the first is used (first China test for Ping).",
@@ -212,7 +212,7 @@
     "list": "Schedules",
     "new": "New schedule",
     "undo": "Undo",
-    "mergeHint": "Schedules due in the same minute share a run. Only tests with identical parameters are deduplicated. An active run skips the batch.",
+    "mergeHint": "Schedules due in the same minute share identical tests. Different statistics reuse the same measurements. An active run skips the batch.",
     "enabled": "Enabled",
     "name": "Schedule name",
     "autoName": "Use automatic name",
@@ -492,7 +492,9 @@
     "spnum": "Servers per carrier",
     "utregion": "Region",
     "utipver": "IP version",
-    "ut-concurrency": "Concurrency"
+    "ut-concurrency": "Concurrency",
+    "dimensions": "Node groups",
+    "metrics": "Statistics"
   },
   "choice": {
     "multi": "Multi-thread",
@@ -512,5 +514,22 @@
     "CD": "Chengdu",
     "ALL": "All cities",
     "both": "Dual stack"
+  },
+  "bandwidth": {
+    "all": "All nodes",
+    "telecom": "China Telecom",
+    "unicom": "China Unicom",
+    "mobile": "China Mobile",
+    "international": "International",
+    "nearby": "Nearby",
+    "median": "Median",
+    "mean": "Mean",
+    "max": "Maximum",
+    "min": "Minimum",
+    "group": "Group summary",
+    "required": "Choose at least one option.",
+    "hint": "Choose one or more in each group. These choices change the summary without running extra tests.",
+    "units": "Download and upload in Mbps · Valid node count in parentheses",
+    "traffic": "Interface traffic during test (includes other traffic) · Received {{rx}} MB · Sent {{tx}} MB · Total {{total}} MB"
   }
 }

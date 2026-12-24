@@ -131,7 +131,7 @@
     "test": "比較",
     "change": "變化",
     "largest": "{{carrier}}延遲變化最大，{{metric}} 從 {{before}} ms 變為 {{after}} ms。",
-    "bandwidth": "頻寬使用各輪有效節點中位數。",
+    "bandwidth": "兩輪頻寬使用相同的節點範圍與指標比較。",
     "missing": "缺失值不參與比較。節點不同會影響可比性。",
     "results": "項目結果"
   },
@@ -174,7 +174,7 @@
     "validCount": "有效 {{count}} 次",
     "readings": "（有效 {{valid}}，無讀數 {{missing}}）",
     "durationNote": "耗時為本輪各項目用時之和。",
-    "speedNote": "不同輪次的有效節點可能不同。",
+    "speedNote": "先依所選範圍與指標彙總每輪節點，再統計各輪結果。有效節點可能變動。",
     "pingNote": "每輪按中國大陸節點計算分位數，無讀數不代表封包遺失。",
     "statsNote": "表格按有效輪次統計，缺失值不計入。",
     "variants": "同一輪有多組參數時取首組，Ping 取首組中國大陸節點。",
@@ -207,7 +207,7 @@
     "list": "排程清單",
     "new": "新增排程",
     "undo": "撤銷",
-    "mergeHint": "同一分鐘觸發的排程合併執行，項目和參數都相同才只測一次。已有測試在執行時跳過本輪。",
+    "mergeHint": "同一分鐘觸發時，項目和執行參數相同只測一次。不同統計選項共用測速結果。若已有測試執行中，則略過本輪。",
     "enabled": "啟用排程",
     "name": "排程名稱",
     "autoName": "恢復自動命名",
@@ -473,7 +473,9 @@
     "spnum": "每家電信業者的節點數",
     "utregion": "測試範圍",
     "utipver": "網路通訊協定",
-    "ut-concurrency": "並行數"
+    "ut-concurrency": "並行數",
+    "dimensions": "統計維度",
+    "metrics": "統計指標"
   },
   "choice": {
     "multi": "多執行緒",
@@ -493,5 +495,22 @@
     "CD": "成都",
     "ALL": "全部城市",
     "both": "雙協定"
+  },
+  "bandwidth": {
+    "all": "全部節點",
+    "telecom": "中國電信",
+    "unicom": "中國聯通",
+    "mobile": "中國移動",
+    "international": "國際節點",
+    "nearby": "鄰近節點",
+    "median": "中位數",
+    "mean": "平均值",
+    "max": "最大值",
+    "min": "最小值",
+    "group": "分組彙總",
+    "required": "請至少選擇一項。",
+    "hint": "每組可複選。統計選項僅影響結果顯示，不會增加測速次數。",
+    "units": "下載與上傳速率（Mbps） · 括號內為有效節點數",
+    "traffic": "測速期間網卡流量（含同期其他流量） · 接收 {{rx}} MB · 傳送 {{tx}} MB · 合計 {{total}} MB"
   }
 }

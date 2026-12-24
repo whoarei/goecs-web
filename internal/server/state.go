@@ -20,8 +20,9 @@ const (
 type Step struct {
 	Key, Status, Reason string
 	Seconds             int
-	Params              engine.Params `json:",omitempty"`
-	Variant             int           `json:",omitempty"`
+	Params              engine.Params            `json:",omitempty"`
+	Variant             int                      `json:",omitempty"`
+	Traffic             *engine.InterfaceTraffic `json:",omitempty"`
 	// Additional results when the same test ran with different parameters.
 	Speed   *engine.SpeedStats          `json:",omitempty"`
 	Ping    map[string]engine.PingStats `json:",omitempty"`

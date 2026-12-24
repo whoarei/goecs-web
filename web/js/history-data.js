@@ -21,6 +21,64 @@ const historyData=(()=>{
  const count=v=>Number.isSafeInteger(v)&&v>=0
  const speed=v=>Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER
  const point=p=>object(p)&&speed(p.Download)&&speed(p.Upload)
+ const dimensions=['all','telecom','unicom','mobile','international','nearby']
+ const metrics=['median','mean','max','min']
+ function validSelection(value,choices){
+  if(value===undefined)return true // version 1 histories before the selectors
+  if(!string(value)||value.length>choices.join(',').length)return false
+  const parts=value.split(',')
+  return new Set(parts).size===parts.length&&parts.every(x=>choices.includes(x))
+ }
+ function validSpeedParams(params){
+  return params==null||object(params)&&Object.values(params).every(string)&&
+   validSelection(params.dimensions,dimensions)&&validSelection(params.metrics,metrics)
+ }
+ // GoECS v0.2.44 prints the nearby result as Speedtest.net and prefixes the
+ // three carriers. Unknown names belong only to "all", never to a guessed ISP.
+ function nodeGroup(name){
+  const n=name.trim()
+  if(/^(?:Speedtest\.net|Nearby|就近节点)(?:$|[\s(（-])/i.test(n))return 'nearby'
+  if(/电信|電信|telecom|^ct(?:cc)?\b/i.test(n))return 'telecom'
+  if(/联通|聯通|unicom|^cu(?:cc)?\b/i.test(n))return 'unicom'
+  if(/移动|移動|mobile|^cmcc\b/i.test(n))return 'mobile'
+  if(/国际|國際|海外|全球|洛杉矶|洛杉磯|法兰克福|法蘭克福|新加坡|香港|东京|東京|\b(?:international|global|los\s*angeles|frankfurt|singapore|hong\s*kong|tokyo)\b/i.test(n))return 'international'
+  return ''
+ }
+ // Summarize each direction separately in hundredths of a Mbps. Retain the
+ // original node map for subsequent filtering, cleanup and offline exports.
+ const summaries=new WeakMap()
+ function bandwidth(speed,dimension='all',metric='median',node=''){
+  if(!speed?.Nodes)return null
+  if(node){
+   if(!Object.hasOwn(speed.Nodes,node)||dimension!=='all'&&nodeGroup(node)!==dimension)return null
+   const p=speed.Nodes[node]
+   return p.Download||p.Upload?{...p,n:1}:null
+  }
+  if(!summaries.has(speed))summaries.set(speed,new Map())
+  const cache=summaries.get(speed)
+  if(!cache.has(dimension)){
+   const points=Object.entries(speed.Nodes).filter(([name,p])=>(p.Upload||p.Download)&&
+    (dimension==='all'||nodeGroup(name)===dimension)).map(([,p])=>p)
+   const summarize=key=>stats(points.map(p=>Math.round(p[key]*100)))
+   cache.set(dimension,{n:points.length,down:summarize('Download'),up:summarize('Upload')})
+  }
+  const {n,down,up}=cache.get(dimension)
+  if(!n||!metrics.includes(metric))return null
+  return {n,Download:Math.round(down[metric])/100,Upload:Math.round(up[metric])/100}
+ }
+ // One physical step can have several consumers with different report layouts.
+ function speedViews(run,index){
+  const step=run.Steps[index],groups=new Map()
+  const add=(params,name)=>{
+   const dims=(params?.dimensions||'all').split(','),stats=(params?.metrics||'median').split(',')
+   const key=dims.join(',')+'|'+stats.join(',')
+   if(!groups.has(key))groups.set(key,{dimensions:dims,metrics:stats,names:[]})
+   if(name)groups.get(key).names.push(name)
+  }
+  for(const ref of run.Triggers||[])if(ref.Steps?.includes(index))add(ref.SpeedParams||step?.Params,ref.Name)
+  if(!groups.size)add(step?.Params)
+  return [...groups.values()]
+ }
  function validMetrics(r){
   if(r.Success!=null&&r.Success!==''&&(!string(r.Success)||tcp(r)==null))return false
   if(r.Ping!=null){
@@ -43,9 +101,11 @@ const historyData=(()=>{
   if(!Array.isArray(r.Steps)||!r.Steps.length||!r.Steps.every(s=>
    object(s)&&string(s.Key)&&Object.hasOwn(tests,s.Key)&&(isDone(s)||s.Status==='skipped')&&
    count(s.Seconds)&&validMetrics(s)&&(s.Reason==null||string(s.Reason))&&
-   (s.Variant==null||count(s.Variant))&&(s.Params==null||object(s.Params)&&Object.values(s.Params).every(string))))return false
+   (s.Variant==null||count(s.Variant))&&(s.Params==null||object(s.Params)&&Object.values(s.Params).every(string))&&
+   (s.Key!=='speed'||validSpeedParams(s.Params))&&
+   (s.Traffic==null||object(s.Traffic)&&count(s.Traffic.RX)&&count(s.Traffic.TX))))return false
   return r.Triggers==null||Array.isArray(r.Triggers)&&r.Triggers.every(ref=>
-   object(ref)&&string(ref.ID)&&ref.ID&&string(ref.Name)&&
+   object(ref)&&string(ref.ID)&&ref.ID&&string(ref.Name)&&validSpeedParams(ref.SpeedParams)&&
    (ref.Steps==null||Array.isArray(ref.Steps)&&ref.Steps.every(i=>count(i)&&i<r.Steps.length)))
  }
  function encode(runs,zone){
@@ -93,7 +153,8 @@ const historyData=(()=>{
   }
   return rows
  }
- return {maxBytes,isIssue,isDone,sourceIDs,latency,tcp,duration,encode,decode,stats,hourly,outcomes}
+ return {maxBytes,isIssue,isDone,sourceIDs,latency,tcp,duration,encode,decode,stats,hourly,outcomes,
+  dimensions,metrics,nodeGroup,bandwidth,speedViews}
 })()
 
 if(typeof module!=='undefined')module.exports=historyData

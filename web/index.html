@@ -68,7 +68,12 @@
 <div id=dashboardPage hidden>
 <div id=trends>
  <section><div class=row><h2 data-i18n="board.latency"></h2><small id=plan></small></div><div id=trend></div></section>
- <section><div class=row><h2 data-i18n="board.bandwidth"></h2><select id=speedNode hidden></select></div><div id=speedTrend></div></section>
+ <section>
+  <div class=row><h2 data-i18n="board.bandwidth"></h2>
+   <div class=speedControls id=speedControls hidden><select id=speedDimension></select><select id=speedStatistic></select><select id=speedNode></select></div>
+  </div>
+  <div id=speedTrend></div>
+ </section>
 </div>
 <div id=detail>
  <section id=emptyRun class=empty hidden><h2 data-i18n="board.first"></h2><p data-i18n="board.intro"></p><button class=primary onclick="navigate('new')" data-i18n="board.choose"></button></section>
@@ -131,6 +136,7 @@
     <button id=swapRuns><svg class=icon aria-hidden=true><use href="#i-swap"/></svg></button>
     <label><span class=testColor data-i18n="compare.target"></span><select id=compareTarget></select></label>
    </div>
+   <div class=speedControls id=compareSpeedControls hidden><select id=compareSpeedDimension></select><select id=compareSpeedStatistic></select><select id=compareSpeedNode></select></div>
    <div id=comparisonResult aria-live=polite></div>
   </section>
  </div>
@@ -171,7 +177,7 @@
    <div class="row chartOptions">
     <small id=analysisNote></small>
     <select id=analysisMetric><option>P50</option><option>P95</option></select>
-    <select id=analysisNode hidden></select>
+    <div class=speedControls id=analysisControls hidden><select id=analysisDimension></select><select id=analysisStatistic></select><select id=analysisNode></select></div>
    </div>
    <div id=analysisTrend></div>
    <details id=sampleDetails hidden>
@@ -408,6 +414,7 @@
 <script src="/i18n.js"></script>
 <script src="/schedules.js"></script>
 <script src="/history-data.js"></script>
+<script src="/bandwidth.js"></script>
 <script src="/history.js"></script>
 <script src="/analysis.js"></script>
 <script src="/cleanup.js"></script>

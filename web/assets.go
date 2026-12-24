@@ -23,7 +23,7 @@ func ServeAsset(w http.ResponseWriter, r *http.Request) bool {
 		w.Write(index)
 	case "/i18next.min.js", "/i18next.LICENSE":
 		http.ServeFileFS(w, r, assets, "vendor"+r.URL.Path)
-	case "/i18n.js", "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/history.js", "/history-data.js", "/analysis.js":
+	case "/i18n.js", "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/history.js", "/history-data.js", "/bandwidth.js", "/analysis.js":
 		http.ServeFileFS(w, r, assets, "js"+r.URL.Path)
 	case "/app.css", "/schedules.css", "/history.css", "/parameters.css", "/analysis.css":
 		http.ServeFileFS(w, r, assets, "css"+r.URL.Path)

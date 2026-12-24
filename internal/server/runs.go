@@ -71,6 +71,7 @@ func (s *server) execute(ctx context.Context, r *Run) {
 		st.Seconds = int(time.Since(start).Seconds())
 		st.Status = result.Status
 		st.Reason = result.Reason
+		st.Traffic = result.Traffic
 		// Keep one stable trend point per run. International Ping never
 		// contributes carrier readings. Extra variants keep their own values.
 		if st.Variant > 1 {

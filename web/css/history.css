@@ -5,6 +5,29 @@
 #trends #plan{max-width:100%}
 #trends .empty{margin:auto;padding:36px 0}
 #trends select{max-width:100%;font-size:13px;padding:6px 9px}
+.speedControls{display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:100%;min-width:0}
+.speedControls select{flex:1 1 auto;min-width:0;max-width:100%;padding:6px 9px;font-size:13px}
+.speedControls select:last-child{max-width:min(100%,210px)}
+.speedControls select:disabled{opacity:.55}
+#compareSpeedControls{margin:15px 0 0;justify-content:flex-end}
+#compareSpeedControls select{flex-grow:0}
+.speedReport{margin:10px 0;color:var(--ink);font-size:13px;overflow-wrap:anywhere;container-type:inline-size}
+.historySteps .speedReport{margin:0 12px 12px}
+.speedSources,.speedTraffic{display:block;margin:8px 0}
+.speedDefault{color:var(--muted)}
+.speedSummary{width:100%;font-size:13px;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums;table-layout:fixed}
+.speedSummary caption{color:var(--muted);text-align:left;padding:2px 0 6px;font-size:12px}
+.speedSummary th,.speedSummary td{padding:7px 10px;border-bottom:1px solid var(--rule);font-weight:450;overflow-wrap:anywhere}
+.speedSummary th:first-child,.speedSummary th:nth-child(2),.speedSummary .statName{text-align:left}
+.speedSummary th[scope=rowgroup]{font-weight:580;background:#f8fafb}
+.speedSummary th:first-child{width:31%}
+.speedSummary thead th{background:#f1f6f8;color:#4d6575;font-weight:550}
+.speedSummary td:nth-last-child(-n+2){font-weight:600}
+@container(max-width:480px){
+ .speedSummary,.speedSummary small{font-size:12px}
+ .speedSummary th,.speedSummary td{padding:7px 3px}
+ .speedControls{width:100%}
+}
 .trendPlot{display:block;width:100%;height:auto;max-height:278px;font:13px system-ui,"Microsoft YaHei",sans-serif;fill:#536b7b}
 .trendPlot circle{stroke:white;stroke-width:1.1}
 .trendLegend,.trendLegend span{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
@@ -66,7 +89,7 @@
 .historyStep{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .historyStep b{flex:0 0 106px;font-weight:580}
 .historyStep small:first-of-type{flex:1;overflow-wrap:anywhere}
-.historyStep+.historyStep{border-top:1px solid var(--rule)}
+.historyStep+.historyStep,.speedReport+.historyStep{border-top:1px solid var(--rule)}
 .compareChoices{display:grid;grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);gap:14px;align-items:end;margin:16px 0 22px}
 .compareChoices label{display:grid;gap:6px;font-size:13px}
 .compareChoices select{width:100%;min-width:0;text-overflow:ellipsis}

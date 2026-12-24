@@ -39,6 +39,15 @@ summary.paramSummary:hover{background:#f4f8fa}
 .paramFields select,.paramFields input[type=number]{padding:7px 9px;width:100%;min-width:0;font-size:14px;color:var(--ink);height:38px}
 .paramFields input:invalid{border-color:#b63829}
 .paramRestore,.internationalHint{grid-column:1/-1}
+.statHint,.statChoices{grid-column:1/-1}
+.statChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));align-items:center;gap:5px}
+.statChoices>span,.statChoices>small{grid-column:1/-1;color:#506676;font-size:13px}
+.statChoices>small.danger{color:#a43b28}
+.statChoices label{display:flex;align-items:center;gap:7px;padding:7px 6px;border-radius:7px;overflow-wrap:anywhere}
+.statChoices label:has(:checked){background:#dff4ed;color:#066658}
+.statChoices label:hover{background:#e5edee}
+.statChoices[data-stat=metrics]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.paramFields:has(.statChoices)>label{grid-column:1/-1;max-width:320px}
 .paramRestore{gap:5px;margin-bottom:-5px}
 .paramRestore small{overflow-wrap:anywhere}
 @container (max-width:810px){
@@ -63,9 +72,11 @@ summary.paramSummary:hover{background:#f4f8fa}
  .paramSummary .muted{grid-column:1/3;grid-row:2}
  .paramSummary .icon{grid-column:3;grid-row:1/3}
  .paramFields{grid-template-columns:1fr;padding:10px;gap:8px}
+ .statChoices,.statChoices[data-stat=metrics]{grid-template-columns:repeat(2,minmax(0,1fr))}
  .paramHeading{align-items:flex-start;flex-direction:column;gap:5px}
 }
 @media(pointer:coarse){
+ .statChoices label{min-height:44px}
  .testEditor .checks label,.testEditor .presets button,.paramList button{min-height:44px}
  .paramFields select,.paramFields input[type=number]{height:44px;font-size:16px}
 }

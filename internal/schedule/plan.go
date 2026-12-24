@@ -28,9 +28,10 @@ type Plan struct {
 
 // Keep attribution independent of subsequent edits, expiry and deletion.
 type Ref struct {
-	ID, Name string
-	Items    []string
-	Steps    []int `json:",omitempty"` // zero-based indexes parallel to Items
+	ID, Name    string
+	Items       []string
+	Steps       []int         `json:",omitempty"` // zero-based indexes parallel to Items
+	SpeedParams engine.Params `json:",omitempty"` // per-plan summary even when a transfer is shared
 }
 
 func (p Plan) Tests() []engine.Test {
@@ -81,9 +82,10 @@ func CollectDue(plans []Plan, at time.Time, zone *time.Location) (items []engine
 		}
 		ref := Ref{ID: p.ID, Name: p.Name, Items: slices.Clone(p.Items)}
 		for _, test := range p.Tests() {
-			index := slices.IndexFunc(items, func(other engine.Test) bool {
-				return test.Key == other.Key && maps.Equal(test.Params, other.Params)
-			})
+			if test.Key == "speed" {
+				ref.SpeedParams = maps.Clone(test.Params)
+			}
+			index := slices.IndexFunc(items, test.SameMeasurement)
 			if index < 0 {
 				index = len(items)
 				items = append(items, test)

@@ -22,6 +22,63 @@ function sample(){
 const encode=rows=>data.encode(rows,'Asia/Shanghai')
 const decode=value=>data.decode(JSON.stringify(value),tests)
 
+test('bandwidth groups keep unknown nodes in all and exclude empty measurements',()=>{
+ const s={Nodes:{
+  '电信上海':{Download:100,Upload:10},'China Telecom':{Download:60,Upload:40},
+  '電信北京':{Download:95,Upload:0},'Unicom A':{Download:44,Upload:25},
+  '中国移动广州':{Download:4,Upload:20},'Speedtest.net':{Download:12,Upload:0},
+  'Tokyo,Japan':{Download:520,Upload:7},'新加坡':{Download:350,Upload:17},
+  'Unknown':{Download:999,Upload:1},'电信无读数':{Download:0,Upload:0}
+ }}
+ const original=structuredClone(s)
+ assert.deepEqual(data.bandwidth(s,'telecom','median'),{Download:95,Upload:10,n:3})
+ assert.deepEqual(data.bandwidth(s,'telecom','mean'),{Download:85,Upload:16.67,n:3})
+ assert.deepEqual(data.bandwidth(s,'telecom','max'),{Download:100,Upload:40,n:3})
+ assert.deepEqual(data.bandwidth(s,'telecom','min'),{Download:60,Upload:0,n:3})
+ assert.deepEqual(data.bandwidth(s,'international'),{Download:435,Upload:12,n:2})
+ assert.equal(data.bandwidth(s,'nearby').Download,12)
+ assert.equal(data.bandwidth(s,'unicom').Upload,25)
+ assert.equal(data.bandwidth(s,'mobile').Download,4)
+ assert.equal(data.bandwidth(s,'all','max').Download,999)
+ assert.equal(data.bandwidth(s).n,9)
+ assert.equal(data.bandwidth(s,'all','median','Unknown').Upload,1)
+ assert.equal(data.bandwidth(s,'telecom','mean','Unknown'),null)
+ assert.equal(data.bandwidth(s,'all','median','__proto__'),null)
+ assert.equal(data.bandwidth(s,'all','median','电信无读数'),null)
+ assert.equal(data.bandwidth({Nodes:{X:{Download:2,Upload:3}}},'nearby'),null)
+ assert.equal(data.bandwidth(undefined),null)
+ assert.deepEqual(s,original)
+})
+
+test('legacy medians use the original raw samples and preserve rounding',()=>{
+ const run=sample()
+ run.Speed.Nodes={A:{Download:209.19,Upload:145.81},B:{Download:607.98,Upload:187.23}}
+ assert.deepEqual(data.bandwidth(run.Speed),{n:2,Download:408.59,Upload:166.52})
+ assert.deepEqual(data.speedViews(run,1),[{dimensions:['all'],metrics:['median'],names:['A']}])
+})
+
+test('history exports preserve independent summaries for a shared measurement',()=>{
+ const run=sample()
+ run.Steps[1].Params={spnum:'2',dimensions:'telecom,mobile',metrics:'median,min'}
+ run.Steps[1].Traffic={RX:123,TX:456}
+ run.Triggers[0].SpeedParams={...run.Steps[1].Params}
+ run.Triggers[1].Steps=[0,1,3]
+ run.Triggers[1].SpeedParams={spnum:'2',dimensions:'nearby',metrics:'max'}
+ const file=JSON.parse(encode([run])),[decoded]=decode(file)
+ assert.deepEqual(data.speedViews(decoded,1),[
+  {dimensions:['telecom','mobile'],metrics:['median','min'],names:['A']},
+  {dimensions:['nearby'],metrics:['max'],names:['B']}
+ ])
+ assert.deepEqual(decoded.Steps[1].Traffic,run.Steps[1].Traffic)
+ for(const bad of [{metrics:''},{dimensions:'all,all'},{metrics:'max,deviation'},{dimensions:1},{metrics:'__proto__'}]){
+  const changed=structuredClone(file)
+  changed.Runs[0].Triggers[1].SpeedParams=bad
+  assert.throws(()=>decode(changed),/record/)
+ }
+ file.Runs[0].Steps[1].Traffic.RX=-1
+ assert.throws(()=>decode(file),/record/)
+})
+
 test('documented example loads with 28 runs and one missing Ping test',()=>{
  const runs=decode(example)
  assert.equal(runs.length,28)

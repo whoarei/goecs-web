@@ -34,7 +34,7 @@ func (r Runner) flags(key string) []string {
 		args = append(args, fmt.Sprintf("-%s=%t", k, key == k))
 	}
 	for _, field := range Fields[key] {
-		if v, ok := r.Params[field.Key]; ok && field.valid(v) {
+		if v, ok := r.Params[field.Key]; !field.Statistics && ok && field.valid(v) {
 			args = append(args, "-"+field.Key+"="+v)
 		}
 	}

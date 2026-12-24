@@ -25,10 +25,14 @@ const parameters=(()=>{
  const factory=k=>Object.fromEntries(definitions(k).map(f=>[f.Key,f.Default]))
  const same=(k,a,b)=>definitions(k).every(f=>a[f.Key]===b[f.Key])
  // Older results have no recorded parameters. Keep them distinct in comparisons.
- const signature=(k,params)=>JSON.stringify([k,params?definitions(k).map(f=>params[f.Key]):null])
- const summary=(k,params)=>definitions(k).map(f=>label(f.Key,params[f.Key]||'—')).join(' · ')
- const recorded=step=>step.Params?summary(step.Key,step.Params):definitions(step.Key).length?t('parameter.legacy'):''
- const describe=(k,params)=>params?t('parameter.description',{test:names[k],summary:summary(k,params)}):names[k]
+ const signature=(k,params)=>JSON.stringify([k,params?definitions(k).filter(f=>!f.Statistics).map(f=>params[f.Key]):null])
+ const statLabel=v=>t('bandwidth.'+v)
+ const summary=(k,params,measurementOnly=false)=>definitions(k).filter(f=>!measurementOnly||!f.Statistics).map(f=>{
+  if(!f.Statistics)return label(f.Key,params[f.Key]||'—')
+  return (params[f.Key]??f.Default).split(',').filter(v=>f.Choices.includes(v)).map(statLabel).join(' / ')||'—'
+ }).join(' · ')
+ const recorded=step=>step.Params?summary(step.Key,step.Params,true):definitions(step.Key).length?t('parameter.legacy'):''
+ const describe=(k,params)=>params?t('parameter.description',{test:names[k],summary:summary(k,params,true)}):names[k]
  function stepNote(run,step,index){
   const sources=run.Triggers?.length>1?run.Triggers.filter(ref=>ref.Steps?.includes(index)).map(ref=>ref.Name):[]
   return escapeHTML([sources.join(' + '),recorded(step)].filter(Boolean).join(' · '))
@@ -57,6 +61,32 @@ const parameters=(()=>{
    if(state.Fields[k])edit(form,k,isPrefs(form)?factory(k):{...state.Defaults[k]})
   }
   form.dispatchEvent(new Event('input'))
+ }
+ function checklist(form,k,f){
+  const group=document.createElement('div'),title=document.createElement('span')
+  group.className='statChoices'
+  group.dataset.stat=f.Key
+  group.setAttribute('role','group')
+  title.textContent=t('field.'+f.Key)
+  title.id=form.id+'-'+f.Key
+  group.setAttribute('aria-labelledby',title.id)
+  group.append(title)
+  for(const v of f.Choices){
+   const item=document.createElement('label'),input=document.createElement('input')
+   input.type='checkbox'
+   input.value=v
+   input.oninput=()=>{
+    const selected=[...group.querySelectorAll('input:checked')].map(el=>el.value)
+    edit(form,k,{...current(form,k),[f.Key]:selected.join(',')})
+   }
+   item.append(input,statLabel(v))
+   group.append(item)
+  }
+  const warning=document.createElement('small')
+  warning.className='danger'
+  warning.textContent=t('bandwidth.required')
+  group.append(warning)
+  return group
  }
  function build(form,draft){
   const host=form.querySelector('.paramList'),prefs=isPrefs(form)
@@ -100,6 +130,10 @@ const parameters=(()=>{
    const box=document.createElement('div')
    box.className='paramFields'
    for(const f of fields){
+    if(f.Statistics){
+     box.append(checklist(form,k,f))
+     continue
+    }
     const field=document.createElement('label')
     field.textContent=t('field.'+f.Key)
     const input=document.createElement(f.Choices?'select':'input')
@@ -121,6 +155,12 @@ const parameters=(()=>{
     }
     field.append(input)
     box.append(field)
+   }
+   if(k==='speed'){
+    const hint=document.createElement('small')
+    hint.className='statHint'
+    hint.textContent=t('bandwidth.hint')
+    box.append(hint)
    }
    if(k==='ping'){
     const hint=document.createElement('small')
@@ -162,6 +202,13 @@ const parameters=(()=>{
    for(const input of row.querySelectorAll('[data-param]')){
     const s=v[input.dataset.param]
     if(input.value!==s&&!(input.type==='number'&&s!==''&&input.valueAsNumber===Number(s)))input.value=s
+   }
+   for(const group of row.querySelectorAll('[data-stat]')){
+    const selection=v[group.dataset.stat]
+    const choices=selection.split(',')
+    for(const input of group.querySelectorAll('input'))input.checked=choices.includes(input.value)
+    group.querySelector('input').setCustomValidity(selection?'':t('bandwidth.required'))
+    group.querySelector('small').hidden=!!selection
    }
    if(k==='ping')row.querySelector('.internationalHint').hidden=v['ping-scope']!=='international'
    const restore=row.querySelector('.paramRestore')

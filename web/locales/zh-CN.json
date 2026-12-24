@@ -131,7 +131,7 @@
     "test": "对比",
     "change": "变化",
     "largest": "{{carrier}}延迟变化最大，{{metric}} 从 {{before}} ms 变为 {{after}} ms。",
-    "bandwidth": "带宽使用各轮有效节点中位数。",
+    "bandwidth": "两轮带宽按同一组节点范围和指标对比。",
     "missing": "缺失值不参与比较。节点不同会影响可比性。",
     "results": "项目结果"
   },
@@ -174,7 +174,7 @@
     "validCount": "有效 {{count}} 次",
     "readings": "（有效 {{valid}}，无读数 {{missing}}）",
     "durationNote": "耗时为本轮各项目用时之和。",
-    "speedNote": "不同轮次的有效节点可能不同。",
+    "speedNote": "先按所选范围和指标汇总每轮节点，再统计各轮结果。有效节点可能变化。",
     "pingNote": "每轮按国内节点计算分位数，无读数不代表丢包。",
     "statsNote": "表格按有效轮次统计，缺失值不计入。",
     "variants": "同一轮有多组参数时取首组，Ping 取首组国内节点。",
@@ -207,7 +207,7 @@
     "list": "计划列表",
     "new": "新建计划",
     "undo": "撤销",
-    "mergeHint": "同一分钟触发的计划合并执行，项目和参数都相同才只测一次。已有测评在运行时跳过本轮。",
+    "mergeHint": "同一分钟触发时，项目和执行参数相同只测一次。不同统计选项共用测速结果。已有测评在运行时跳过本轮。",
     "enabled": "启用计划",
     "name": "计划名称",
     "autoName": "恢复自动命名",
@@ -473,7 +473,9 @@
     "spnum": "每家运营商的节点数",
     "utregion": "测试范围",
     "utipver": "网络协议",
-    "ut-concurrency": "并发数"
+    "ut-concurrency": "并发数",
+    "dimensions": "统计维度",
+    "metrics": "统计指标"
   },
   "choice": {
     "multi": "多线程",
@@ -493,5 +495,22 @@
     "CD": "成都",
     "ALL": "全部城市",
     "both": "双栈"
+  },
+  "bandwidth": {
+    "all": "全部节点",
+    "telecom": "中国电信",
+    "unicom": "中国联通",
+    "mobile": "中国移动",
+    "international": "国际节点",
+    "nearby": "就近节点",
+    "median": "中位数",
+    "mean": "平均值",
+    "max": "最大值",
+    "min": "最小值",
+    "group": "分组汇总",
+    "required": "请至少选择一项。",
+    "hint": "每组可多选。统计选项只影响结果展示，不增加测速次数。",
+    "units": "上下行速率（Mbps） · 括号内为有效节点数",
+    "traffic": "测速期间网卡流量（含同期其他流量） · 接收 {{rx}} MB · 发送 {{tx}} MB · 合计 {{total}} MB"
   }
 }

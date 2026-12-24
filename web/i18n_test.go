@@ -120,6 +120,10 @@ func TestTranslationReferences(t *testing.T) {
 				continue // rendered as a combination of region and scope
 			}
 			for _, value := range field.Choices {
+				if field.Statistics {
+					check("statistics", "bandwidth."+value)
+					continue
+				}
 				switch value {
 				case "sysbench", "fio", "dd", "stream", "geekbench", "ipv4", "ipv6":
 					continue // fixed product and protocol names

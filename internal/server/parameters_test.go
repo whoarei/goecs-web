@@ -126,8 +126,8 @@ printf '{"text":"%s","sections":[{"name":"%s","status":"ok","enabled":true}]}' "
 	p.Params = engine.Options{"nt3": {"nt3-location": "SH"}, "speed": {"spnum": "7"}}
 	s.planPost(t, "/plans", p, 200)
 	p.Name = "Third"
-	p.Items = []string{"nt3"}
-	p.Params = engine.Options{"nt3": {"nt3-location": "SH", "nt3-type": "ipv4"}}
+	p.Items = []string{"nt3", "speed"}
+	p.Params = engine.Options{"nt3": {"nt3-location": "SH", "nt3-type": "ipv4"}, "speed": {"dimensions": "mobile,telecom", "metrics": "min,mean"}}
 	s.planPost(t, "/plans", p, 200)
 	at := time.Date(2026, 12, 24, 18, 0, 0, 0, time.UTC)
 	var last int64
@@ -137,7 +137,9 @@ printf '{"text":"%s","sections":[{"name":"%s","status":"ok","enabled":true}]}' "
 		t.Fatal(err)
 	}
 	r := s.state.Runs[0]
-	if r.Status != "ok" || len(r.Steps) != 6 || len(r.Triggers) != 3 || !slices.Equal(r.Triggers[2].Steps, []int{3}) ||
+	if r.Status != "ok" || len(r.Steps) != 6 || len(r.Triggers) != 3 || !slices.Equal(r.Triggers[2].Steps, []int{3, 2}) ||
+		r.Triggers[2].SpeedParams["dimensions"] != "telecom,mobile" || r.Triggers[2].SpeedParams["metrics"] != "mean,min" ||
+		r.Triggers[0].SpeedParams["metrics"] != "median" || r.Triggers[1].SpeedParams["spnum"] != "7" ||
 		!slices.Equal(r.Triggers[1].Steps, []int{3, 4, 5}) || r.Steps[3].Variant != 2 ||
 		r.Steps[1].Ping != nil || r.Ping["电信"].P50 != 30 || r.Steps[4].Ping["电信"].P50 != 30 ||
 		r.Speed == nil || r.Speed.Download != 20 || r.Steps[5].Speed == nil || r.Steps[5].Speed.Download != 70 {

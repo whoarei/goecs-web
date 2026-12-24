@@ -21,10 +21,15 @@ type Result struct {
 	Status, Reason, Success string
 	Ping                    map[string]PingStats
 	Speed                   *SpeedStats
+	Traffic                 *InterfaceTraffic
 }
 
 func (r Runner) Measure(ctx context.Context, id, key string, variant int) Result {
 	dir := StepDir(key, variant)
+	var before map[string]InterfaceTraffic
+	if key == "speed" {
+		before = readCounters()
+	}
 	status, reason, success := r.run(ctx, filepath.Join(id, dir), key)
 	result := Result{Status: status, Reason: reason, Success: success}
 	// Even an interrupted process may have written a usable report.
@@ -34,6 +39,7 @@ func (r Runner) Measure(ctx context.Context, id, key string, variant int) Result
 			result.Ping = readPing(filepath.Join(id, dir))
 		}
 	case "speed":
+		result.Traffic = trafficDelta(before, readCounters())
 		result.Speed = readSpeed(id, dir)
 	}
 	return result

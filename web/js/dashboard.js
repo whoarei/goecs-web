@@ -15,7 +15,7 @@ function renderDashboard(){
  if(r.FilesCleared)html+='<p>'+t('board.cleared')+'</p>'
  const metricNote=parameters.metricNote(r)
  if(metricNote)html+='<p>'+metricNote+'</p>'
- if(r.Speed)html+='<p>'+historyView.speedLabel(r.Speed)+'</p>'
+ html+=speedView.overview(r)
  if(r.Success)html+='<p>'+t('board.tcp')+'　<b>'+r.Success+'</b></p>'
  if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{
  const s=r.Ping[o];return '<div class=card><b style="color:'+colors[i]+'">'+carrier(o)+'</b><div class=big>'+(s?.Count?s.P50+' ms':'—')+'</div><small>P95 '+(s?.Count?s.P95+' ms':'—')+'<br>'+t('board.readings',{valid:s?.Count||0,missing:s?.Missing||0})+'</small></div>'

@@ -10,7 +10,6 @@ const historyView=(()=>{
  const num=n=>n==null?'—':String(n)
  const {isIssue,isDone,sourceIDs,latency:netValue,tcp}=historyData
  const speedValue=n=>n==null?'—':n.toFixed(2)
- const speedLabel=s=>t('metric.median')+' · '+t('metric.download')+' '+speedValue(s.Download)+' Mbps · '+t('metric.upload')+' '+speedValue(s.Upload)+' Mbps · '+t('count.nodes',{count:Object.keys(s.Nodes).length})
  const itemCount=n=>t('count.tests',{count:n})
  const duration=steps=>{
   const total=steps.reduce((n,s)=>n+s.Seconds,0)
@@ -132,7 +131,7 @@ const historyView=(()=>{
   const key=group+'/'+r.ID,opened=key===openRow
   const firstFailure=r.Steps.find(s=>['timeout','error','interrupted','unavailable','partial'].includes(s.Status))
   const sub=[itemCount(r.Steps.length),duration(r.Steps)].filter(Boolean)
-  const info=r.Speed?'↓ '+speedValue(r.Speed.Download)+' / ↑ '+speedValue(r.Speed.Upload)+' Mbps':sub.join(' · ')
+  const info=r.Speed?speedView.compact(r,by==='source'?group:$('historySource').value):sub.join(' · ')
   const dateLabel=by==='source'?'<small>'+date.replaceAll('-','/')+'</small>':''
   let status=badge(r.Status)
   if(firstFailure)status+='<small class=issueNote>'+names[firstFailure.Key]+' '+esc(statusLabel(firstFailure.Status))+'</small>'
@@ -169,10 +168,10 @@ const historyView=(()=>{
    const metrics=s.Variant?s:r
    let info=esc(stepReason(s.Reason))
    if(!info&&s.Key==='ping'&&metrics.Ping&&s.Params?.['ping-scope']!=='international')info=ops.map(op=>carrier(op)+' '+num(netValue(metrics,op,'P50'))+' / '+num(netValue(metrics,op,'P95'))).join(' · ')+' (P50 / P95 ms)'
-   if(!info&&s.Key==='speed'&&metrics.Speed)info=speedLabel(metrics.Speed)
    if(!info&&s.Key==='tcp'&&metrics.Success)info=t('metric.handshake')+' '+esc(metrics.Success)
    info=[parameters.stepNote(r,s,i),info].filter(Boolean).join('<br>')
-   return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?t('time.seconds',{value:s.Seconds}):'')+'</small>'+badge(s.Status)+'</div>'
+   const report=s.Key==='speed'?speedView.report(r,i):''
+   return '<div class=historyStep><b>'+names[s.Key]+'</b><small>'+info+'</small><small>'+(s.Seconds?t('time.seconds',{value:s.Seconds}):'')+'</small>'+badge(s.Status)+'</div>'+report
   }).join('')
  }
 
@@ -204,10 +203,15 @@ const historyView=(()=>{
   let html='<div class="metricRow metricHeading"><span>'+metric+' (ms)</span><span></span><span class=baseColor>'+t('compare.base')+'</span><span class=testColor>'+t('compare.test')+'</span><span>'+t('compare.change')+'</span></div>'
   html+=latency.map(([v,w],i)=>metricRow(carrier(ops[i]),v,w,'ms',false,max)).join('')
   html+=metricRow(t('metric.tcp'),tcp(a.r),tcp(b.r),'%',true,100,2)
+  $('compareSpeedControls').hidden=!(a.r.Speed||b.r.Speed)
   if(a.r.Speed||b.r.Speed){
-   const maxMbps=Math.max(1,...[a,b].flatMap(x=>[x.r.Speed?.Download||0,x.r.Speed?.Upload||0]))*1.05
+   speedView.filters('compareSpeed',[a.r,b.r],state.Defaults.speed,()=>renderComparison(a,b))
+   const {point,caption}=speedView.selection('compareSpeed')
+   const speeds=[point(a.r),point(b.r)]
+   html+='<p class=muted>'+t('test.speed')+' · '+esc(caption)+'</p>'
+   const maxMbps=Math.max(1,...speeds.flatMap(p=>[p?.Download||0,p?.Upload||0]))*1.05
    for(const field of ['Download','Upload']){
-    html+=metricRow((field==='Download'?t('metric.download'):t('metric.upload'))+' (Mbps)',a.r.Speed?.[field],b.r.Speed?.[field],'Mbps',true,maxMbps,2)
+    html+=metricRow((field==='Download'?t('metric.download'):t('metric.upload'))+' (Mbps)',speeds[0]?.[field],speeds[1]?.[field],'Mbps',true,maxMbps,2)
    }
   }
   const changes=latency.map(([v,w],i)=>v==null||w==null?null:{op:carrier(ops[i]),v,w,d:Math.abs(v-w)}).filter(Boolean).sort((x,y)=>y.d-x.d)
@@ -341,19 +345,16 @@ const historyView=(()=>{
    t('metric.pingTrend',{count:ping.length}),
    t('metric.noPing'))
   const runs=state.Runs.filter(r=>r.Speed||r.Steps.some(s=>s.Key==='speed'&&['ok','partial','error','timeout','unavailable'].includes(s.Status))).slice(0,36).reverse()
-  const nodes=[...new Set(runs.flatMap(r=>Object.keys(r.Speed?.Nodes||{})))].sort()
-  const select=$('speedNode')
-  select.hidden=!nodes.length
-  select.setAttribute('aria-label',t('metric.node'))
-  setOptions(select,[['',t('metric.allNodes')],...nodes.map(name=>[name,name])])
-  const point=r=>select.value?r.Speed?.Nodes[select.value]:r.Speed
+  $('speedControls').hidden=!runs.length
+  speedView.filters('speed',runs,state.Defaults.speed,drawTrends)
+  const {point,caption}=speedView.selection('speed')
   const series=[
    {label:t('metric.download'),color:colors[0],get:r=>point(r)?.Download},
    {label:t('metric.upload'),color:colors[1],get:r=>point(r)?.Upload}
   ]
   graph($('speedTrend'),runs,series,'Mbps',
-   (select.value||t('metric.perRun'))+' · '+t('metric.speedTrend',{count:runs.length}),
-   t('metric.noSpeed'))
+   caption+' · '+t('metric.speedTrend',{count:runs.length}),
+   t(runs.length?'analysis.noReadings':'metric.noSpeed'))
  }
 
  function init(){
@@ -377,12 +378,11 @@ const historyView=(()=>{
   for(const [i,select] of [$('compareBase'),$('compareTarget')].entries())select.onchange=()=>{pair[i]=select.value;drawHistory()}
   for(const b of document.querySelectorAll('#historyCompare [data-metric]'))b.onclick=()=>{$('historyMetric').value=b.dataset.metric;drawHistory()}
   $('toTrends').onclick=()=>{navigate('dashboard');window.scrollTo(0,0)}
-  $('speedNode').onchange=drawTrends
   setInterval(()=>{if(page==='history'&&state.Settings&&localDate()!==day){readRuns();regroup()}},30000)
  }
  function render(){
   if(page==='history'){readRuns();drawHistory()}
   if(page==='dashboard')drawTrends()
  }
- return {init,render,speedLabel,setOptions,graph,stepSummary,sourceName,describeRuns}
+ return {init,render,setOptions,graph,stepSummary,sourceName,describeRuns}
 })()
