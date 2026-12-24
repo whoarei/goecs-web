@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"crypto/subtle"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -26,11 +26,8 @@ import (
 //go:embed index.html
 var page []byte
 
-//go:embed schedules.js
-var schedulesJS []byte
-
-//go:embed schedules.css
-var schedulesCSS []byte
+//go:embed schedules.js schedules.css history.js history.css
+var assets embed.FS
 
 var modules = strings.Fields("basic cpu memory disk ping tcp backtrace nt3 speed security ut email web tgdc")
 var aliases = map[string]string{"basic": "basics", "ut": "media", "nt3": "routes"}
@@ -60,6 +57,7 @@ type Run struct {
 	Steps              []Step
 	Success            string
 	Ping               map[string]Stats
+	Speed              *SpeedStats `json:",omitempty"`
 }
 type State struct {
 	Settings Settings
@@ -272,7 +270,14 @@ func execute(ctx context.Context, r *Run) {
 		mu.Unlock()
 		start := time.Now()
 		result, reason, success := measure(ctx, r.ID, st.Key, r.Settings)
+		var speed *SpeedStats
+		if st.Key == "speed" {
+			speed = readSpeed(r.ID)
+		}
 		mu.Lock()
+		if speed != nil {
+			r.Speed = speed
+		}
 		if st.Key == "ping" {
 			b, _ := os.ReadFile(filepath.Join(r.ID, "ping", "report.json"))
 			var report struct{ Text string }
@@ -471,13 +476,8 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
 		return
-	case "/schedules.js":
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Write(schedulesJS)
-		return
-	case "/schedules.css":
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		w.Write(schedulesCSS)
+	case "/schedules.js", "/schedules.css", "/history.js", "/history.css":
+		http.ServeFileFS(w, r, assets, strings.TrimPrefix(r.URL.Path, "/"))
 		return
 	}
 	if r.Header.Get("X-Goecs") != "1" {
@@ -623,6 +623,7 @@ func main() {
 			log.Fatal("invalid state")
 		}
 		for _, r := range state.Runs {
+			backfillSpeed(r)
 			if r.Status == "running" {
 				r.Status = "interrupted"
 				for i, s := range r.Steps {

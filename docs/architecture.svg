@@ -35,7 +35,7 @@
   <text x="342" y="275">多计划调度</text>
   <text class="note" x="342" y="305">同刻合并 · 串行执行</text>
   <text x="536" y="275">报告解析</text>
-  <text class="note" x="536" y="305">三网延迟 · 握手率</text>
+  <text class="note" x="536" y="305">延迟 · 带宽 · 握手率</text>
   <rect class="box" x="45" y="422" width="258" height="129" rx="10"/>
   <text class="head" x="174" y="453">GoECS CLI</text>
   <text x="174" y="485">14 个可选测评项目</text>

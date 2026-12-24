@@ -2,6 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-en="GoECS Web · Benchmarks">GoECS Web · 测评工作台</title>
 <link rel="stylesheet" href="/schedules.css">
+<link rel="stylesheet" href="/history.css">
 <style>
 *{box-sizing:border-box}
 :root{--nav:288px;--top:68px;--ink:#172b38;--teal:#087968;--muted:#617687;--rule:#dfe7eb}
@@ -34,22 +35,10 @@ aside{position:fixed;inset:0 auto 0 0;z-index:5;display:flex;flex-direction:colu
 nav{display:grid;gap:5px;padding:12px 0 18px}
 nav button,aside .link{background:none;color:#d5e4eb;border:0}
 nav button{padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
-nav button:hover,aside .link:hover,.history:hover{background:#203d4f;color:white}
+nav button:hover,aside .link:hover{background:#203d4f;color:white}
 nav .new{color:#80ead5}
-.historyTitle{border-top:1px solid #294352;padding:18px 4px 10px;gap:6px}
-.historyTitle h2{font-size:15px}
-.historyTitle small{margin-right:auto;color:#acc3d0}
-.historyTitle .link{font-size:13px;color:#85e3d1;padding:5px 2px}
-#historyList{overflow-y:auto;flex:1 0 130px;scrollbar-width:thin;scrollbar-color:#496374 transparent;padding:2px}
-#historyList p{color:#abc1ce;text-align:center;padding:20px 0}
-.history{width:100%;text-align:left;margin-bottom:6px;background:none;color:#e0edf3;border:0;padding:13px}
-.history .row{gap:4px;font-variant-numeric:tabular-nums}
-.history small{display:block;margin-top:5px;color:#a8bfca;font-size:12px}
-nav button[aria-current=page],.history.selected{background:#18434b;color:#8debd9}
-.history.selected small{color:inherit}
-.history .pill{font-size:11px;background:#205150;color:#9ff7db}
-.history .warn{background:#503e2f;color:#ffd69d}
-.version{border-top:1px solid #294352;padding:16px 6px;color:#9ec4cf;font-size:12px}
+nav button[aria-current=page]{background:#18434b;color:#8debd9}
+.version{margin-top:auto;border-top:1px solid #294352;padding:16px 6px;color:#9ec4cf;font-size:12px}
 #closeNav,#shade{display:none}
 .workspace{margin-left:var(--nav);min-width:0}
 aside[hidden]~.workspace{margin-left:0}
@@ -133,8 +122,6 @@ dialog::backdrop{background:#081d2d77}
 .countLabel{font-size:13px;font-weight:600;color:var(--teal)}
 #notice{color:#a23a18}
 .empty{text-align:center;padding:38px 0}
-.graph{width:100%;height:auto;min-width:500px}
-.plot{overflow:auto}
 footer{margin:14px 0 32px}
 #detail{scroll-margin-top:calc(var(--top) + 12px)}
 #runPanel{padding-bottom:6px}
@@ -221,6 +208,10 @@ button.destructive:hover{background:#952819}
  <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4M3 21l5-1 12-12a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></symbol>
  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7"/></symbol>
+ <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7.2M3 5v6h6m3-4v5l3 2"/></symbol>
+ <symbol id="i-compare" viewBox="0 0 24 24"><path d="M12 3v18M8 5H5q-2 0-2 2v10q0 2 2 2h3M16 5h3q2 0 2 2v10q0 2-2 2h-3"/></symbol>
+ <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"/></symbol>
+ <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 4 6-8"/></symbol>
 </svg>
 <aside id=sidebar hidden>
  <div class=brand>
@@ -232,10 +223,9 @@ button.destructive:hover{background:#952819}
   <button data-page="dashboard" disabled><svg class=icon aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-en="Benchmarks">测评工作台</span></button>
   <button class=new id=newButton data-page="new" disabled><svg class=icon aria-hidden="true"><use href="#i-plus"/></svg><span data-en="New run">新建测评</span></button>
   <button id=scheduleButton data-page="schedule" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-en="Schedule">定时计划</span></button>
+  <button id=historyButton data-page="history" disabled><svg class=icon aria-hidden="true"><use href="#i-history"/></svg><span data-en="History">测评历史</span></button>
   <button id=prefsButton data-page="settings" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-en="Settings">设置</span></button>
  </nav>
- <div class="row historyTitle"><h2 data-en="History">测评历史</h2><small id=count></small><button class=link id=manage onclick="hideDrawer();openCleanup()" disabled data-en="Clean up">清理数据</button></div>
- <div id=historyList></div>
  <div class=version>GoECS v0.2.44<span id=zoneName></span></div>
 </aside>
 <div id=shade onclick="hideDrawer()" aria-hidden="true"></div>
@@ -248,11 +238,72 @@ button.destructive:hover{background:#952819}
 <div id=notice role=alert></div>
 <div id=cleanupDone role=status></div>
 <div id=dashboardPage hidden>
-<section><div class=row><h2 data-en="Latency by carrier">三网延迟趋势</h2><small id=plan></small></div><div id=trend></div></section>
+<div id=trends>
+ <section><div class=row><h2 data-en="Latency by carrier">三网延迟趋势</h2><small id=plan></small></div><div id=trend></div></section>
+ <section><div class=row><h2 data-en="Bandwidth trends">带宽测速趋势</h2><select id=speedNode hidden></select></div><div id=speedTrend></div></section>
+</div>
 <div id=detail>
  <section id=emptyRun class=empty hidden><h2 data-en="Start your first run">开始第一次测评</h2><p data-en="Choose from 14 tests. Results are saved for each run.">可选择 14 个测评项目，结果按次归档。</p><button class=primary onclick="navigate('new')" data-en="Choose tests">选择测评项目</button></section>
  <section id=runPanel hidden><div id=runOverview></div><div id=steps></div></section>
 </div>
+</div>
+<div id=historyPage hidden>
+ <div class="row historyToolbar">
+  <button class="link" id=toTrends><svg class=icon aria-hidden=true><use href="#i-trend"/></svg> <span data-en="Latency and bandwidth trends">延迟和带宽趋势</span></button>
+  <small id=historyZone></small>
+ </div>
+ <section id=historyPanel>
+  <div class="row historyTop">
+   <div class="cluster historyTabs">
+    <button id=allHistory aria-pressed=true><span data-en="All runs">全部记录</span><b id=historyCount></b></button>
+    <button id=failedHistory aria-pressed=false><span data-en="Issues">异常</span><b id=issueCount></b></button>
+   </div>
+   <div class=cluster>
+    <button id=manage disabled data-en="Clean up">清理数据</button>
+    <button class=primary id=compareRuns disabled><svg class=icon aria-hidden=true><use href="#i-compare"/></svg> <span data-en="Compare">对比测评</span></button>
+   </div>
+  </div>
+  <div class="row historyFilters">
+   <select id=historyDays>
+    <option value="7" data-en="Last 7 days">最近 7 天</option>
+    <option value="2" data-en="Last 2 days">最近 2 天</option>
+    <option value="1" data-en="Today">今天</option>
+    <option value="30" data-en="Last 30 days">最近 30 天</option>
+    <option value="0" data-en="All time">全部时间</option>
+   </select>
+   <select id=historySource></select>
+   <select id=historyItem></select>
+   <div class=historySwitch>
+    <button data-group=date aria-pressed=true data-en="By date">按日期</button>
+    <button data-group=source aria-pressed=false data-en="By schedule">按计划</button>
+   </div>
+  </div>
+  <div id=historyHead class="runGrid runHead">
+   <span data-en="Time">时间</span><span data-en="Source">测评来源</span><span data-en="Status">状态</span>
+   <div class=historyLatency>
+    <label><select id=historyMetric><option>P50</option><option>P95</option></select> <span data-en="Latency (ms)">延迟 (ms)</span></label>
+    <div class=historyNetworks><span data-en="Telecom">电信</span><span data-en="Unicom">联通</span><span data-en="Mobile">移动</span></div>
+   </div>
+   <span>TCP<br><span data-en="Success">成功率</span></span><span></span>
+  </div>
+  <div id=historyGroups></div>
+  <div class="row historyBottom muted"><span id=historySummary role=status></span><span data-en="— No reading">— 未取得数据</span></div>
+ </section>
+ <div id=historyCompare hidden>
+  <div class="row historyToolbar">
+   <button id=returnHistory class="link returnLink"><svg class=icon aria-hidden=true><use href="#i-arrow"/></svg><span data-en="Back to history">返回历史</span></button>
+   <div class=historySwitch><button data-metric=P50>P50</button><button data-metric=P95>P95</button></div>
+  </div>
+  <section>
+   <h2 data-en="Compare runs">对比测评</h2>
+   <div class=compareChoices>
+    <label><span class=baseColor data-en="Baseline">基准测评</span><select id=compareBase></select></label>
+    <button id=swapRuns><svg class=icon aria-hidden=true><use href="#i-swap"/></svg></button>
+    <label><span class=testColor data-en="Comparison">对比测评</span><select id=compareTarget></select></label>
+   </div>
+   <div id=comparisonResult aria-live=polite></div>
+  </section>
+ </div>
 </div>
 <div id=formArea class=formPage hidden>
  <div class=pageHeading>
@@ -431,6 +482,7 @@ button.destructive:hover{background:#952819}
  </section>
 </template>
 <script src="/schedules.js"></script>
+<script src="/history.js"></script>
 <script>
 const $=id=>document.getElementById(id),namesZH={basic:'基础信息',cpu:'CPU 性能',memory:'内存性能',disk:'磁盘读写',ping:'三网 Ping',tcp:'TCP 握手',backtrace:'三网回程',nt3:'路由追踪',speed:'带宽测速',security:'IP 质量',ut:'流媒体',email:'邮件端口',web:'网站访问',tgdc:'Telegram DC'}
 const namesEN={basic:'System',cpu:'CPU',memory:'Memory',disk:'Disk I/O',ping:'China Ping',tcp:'TCP handshake',backtrace:'Return paths',nt3:'Traceroute',speed:'Bandwidth',security:'IP reputation',ut:'Streaming',email:'Mail ports',web:'Websites',tgdc:'Telegram DC'}
@@ -455,19 +507,20 @@ const navButtons=[...document.querySelectorAll('nav [data-page]')]
 const formPages={new:$('newPage'),schedule:$('schedulePage'),settings:$('settingsPage')}
 function currentRoute(){
  const target=location.hash.slice(1)
- return Object.hasOwn(formPages,target)?target:'dashboard'
+ return target==='history'||Object.hasOwn(formPages,target)?target:'dashboard'
 }
-let page=currentRoute(),dashboardY=0
+let page=currentRoute(),dashboardY=0,historyY=0
 function navigate(next,{push=true,detail=false}={}){
  hideDrawer()
  if(page!==next&&formPages[page])feedback(formPages[page])
  if(page==='dashboard'&&next!=='dashboard')dashboardY=window.scrollY
+ if(page==='history'&&next!=='history')historyY=window.scrollY
  if(push&&next!==page)history.pushState(null,'','#'+next)
  page=next
  if(!state.Settings)return
  render()
  if(detail)$('detail').scrollIntoView({block:'start'})
- else window.scrollTo(0,page==='dashboard'?dashboardY:0)
+ else window.scrollTo(0,page==='dashboard'?dashboardY:page==='history'?historyY:0)
 }
 function syncPage(){
  for(const button of navButtons){
@@ -479,7 +532,8 @@ function syncPage(){
   }else button.removeAttribute('aria-current')
  }
  $('dashboardPage').hidden=page!=='dashboard'
- $('formArea').hidden=page==='dashboard'
+ $('historyPage').hidden=page!=='history'
+ $('formArea').hidden=!formPages[page]
  const editing=page==='schedule'&&!!planDraft
  $('backToBoard').hidden=editing
  $('backToSchedules').hidden=!editing
@@ -613,12 +667,12 @@ function fileSize(bytes){
 // Keep the list fixed while the dialog is open. A scheduled run finishing
 // during preview must never join an existing selection.
 let candidates=[],pendingCleanup=null,cleaning=false,doneTimer
-function openCleanup(singleID){
- candidates=state.Runs.filter(r=>r.Status!=='running'&&(!singleID||r.ID===singleID))
+function openCleanup(singleID,runs=state.Runs){
+ candidates=runs.filter(r=>r.Status!=='running'&&(!singleID||r.ID===singleID))
  if(!candidates.length)return
  $('bulkPicker').hidden=!!singleID
  cleanupClock=displayClock
- $('cleanupZoneTitle').textContent=t('按开始时间选择记录','Choose runs by start time')+' · '+cleanupClock.zone
+ $('cleanupZoneTitle').textContent=(runs.length===state.Runs.length?t('按开始时间选择记录','Choose runs by start time'):t('仅当前筛选的测评','Filtered runs only'))+' · '+cleanupClock.zone
  $('singleTime').textContent=singleID?t('测评时间　','Run started at ')+runTime(candidates[0]):''
  $('onlyFiles').disabled=candidates.every(r=>r.FilesCleared)
  $('onlyFiles').checked=!singleID&&!$('onlyFiles').disabled
@@ -958,33 +1012,6 @@ async function submitForm(key){
  }catch(e){fail(planError(e))}
  finally{fields.disabled=false}
 }
-function trend(){
- const runs=state.Runs.filter(r=>r.Ping).slice(0,36).reverse()
- if(!runs.length)return '<p style="margin:24px 0">'+t('还没有 Ping 样本。选择「晚高峰」预设，或设置每日计划自动采集。','No Ping samples yet. Select Peak hours or set a schedule.')+'</p>'
- const top=Math.max(10,...runs.flatMap(r=>Object.values(r.Ping).map(s=>s.P50)))
- const x=i=>48+i*800/Math.max(1,runs.length-1), y=v=>154-v*130/top
- let svg='<svg class=graph viewBox="0 0 900 190">'
- for(let i=0;i<=2;i++){let v=top*i/2;svg+='<path stroke="#e5ecef" d="M48 '+y(v)+'H850"/><text fill="#607889" x="4" y="'+(y(v)+4)+'">'+v+'</text>'}
- ops.forEach((op,j)=>{
- let path=''
- runs.forEach((r,i)=>{
- const s=r.Ping[op];if(!s?.Count)return
- const a=x(i),b=y(s.P50)
- path+=(i&&runs[i-1].Ping[op]?.Count?'L':'M')+a+' '+b
- svg+='<circle fill="'+colors[j]+'" r="4" cx="'+a+'" cy="'+b+'"><title>'+stamp(r)+' '+carrier(op)+' '+s.P50+' ms</title></circle>'
- })
- svg+='<path fill="none" stroke-width="2" stroke="'+colors[j]+'" d="'+path+'"/>'
- })
- runs.forEach((r,i)=>{if(i%Math.ceil(runs.length/6)==0)svg+='<text text-anchor="middle" fill="#607889" font-size="12" y="180" x="'+x(i)+'">'+stamp(r)+'</text>'})
- return '<p>'+ops.map((op,j)=>'<b style="color:'+colors[j]+'">● '+carrier(op)+'</b>').join('　')+'　'+t('各地节点 P50（ms） · 最近 ','Node P50 (ms) · Last ')+runs.length+t(' 次，按测评顺序',' runs in order')+'</p><div class=plot>'+svg+'</svg></div>'
-}
-$('historyList').addEventListener('click',event=>{
- const button=event.target.closest('button[data-id]')
- if(!button)return
- selectedRunID=button.dataset.id
- navigate('dashboard',{detail:true})
-})
-let historyHTML=''
 function render(){
  localize()
  updateNavLabels()
@@ -995,22 +1022,9 @@ function render(){
  const runs=state.Runs,activePlans=state.Plans.filter(p=>p.Enabled)
  const p=activePlans[0]
  $('plan').textContent=(!p?t('定时计划未开启','Schedules off'):activePlans.length===1?p.Name+' · '+scheduleLabel(p.Start,p.End,p.Interval,p.DurationMinutes,p.Unlimited,p.StartDate):t(activePlans.length+' 个计划已启用',activePlans.length+' schedules enabled'))+' · '+(state.Settings.TimeZone||defaultZone)
- $('trend').innerHTML=trend()
- $('count').textContent=runs.length+t(' 次',' runs')
- $('manage').disabled=!runs.some(r=>r.Status!=='running')
+ historyView.render()
  const r=runs.find(run=>run.ID===selectedRunID)||runs[0]
  selectedRunID=r?.ID||''
- const history=runs.map(run=>{
-  const active=page==='dashboard'&&run.ID===selectedRunID
-  const source=runSource(run)
-  return '<button class="history '+(active?'selected':'')+'" aria-current="'+active+'" data-id="'+run.ID+'"><div class=row>'+stamp(run)+badge(run.Status)+'</div><small>'+source+' · '+run.Steps.length+t(' 个项目',' tests')+(run.FilesCleared?t(' · 仅摘要',' · Summary only'):'')+'</small></button>'
- }).join('')||'<p>'+t('暂无记录','No runs yet')+'</p>'
- if(history!==historyHTML){
-  const restoreFocus=$('historyList').contains(document.activeElement)
-  $('historyList').innerHTML=history
-  historyHTML=history
-  if(restoreFocus)$('historyList').querySelector('.selected')?.focus({preventScroll:true})
- }
  $('emptyRun').hidden=!!r
  $('runPanel').hidden=!r
  renderSteps(r)
@@ -1020,6 +1034,7 @@ function render(){
  html+='<div class=row><p>'+displayClock.offset(new Date(r.Start))+' · '+policy(r.Settings)+'</p>'+(r.Status==='running'?'':'<button class="link danger" onclick="openCleanup(selectedRunID)">'+t('删除本次数据','Delete run data')+'</button>')+'</div>'
  if(r.Triggers?.length)html+='<p class=triggerSource>'+t('触发计划','Schedules')+' · '+r.Triggers.map(ref=>escapeHTML(ref.Name)+' ('+ref.Items.map(k=>names[k]).join(', ')+')').join(' + ')+'</p>'
  if(r.FilesCleared)html+='<p>'+t('本次报告和日志已清理，仅保留测评摘要。','Reports and logs removed. Only the summary remains.')+'</p>'
+ if(r.Speed)html+='<p>'+historyView.speedLabel(r.Speed)+'</p>'
  if(r.Success)html+='<p>'+t('TCP 目标握手成功率','TCP handshake success')+'　<b>'+r.Success+'</b></p>'
  if(r.Ping)html+='<div class=cards>'+ops.map((o,i)=>{
  const s=r.Ping[o];return '<div class=card><b style="color:'+colors[i]+'">'+carrier(o)+'</b><div class=big>'+(s?.Count?s.P50+' ms':'—')+'</div><small>P95 '+(s?.Count?s.P95+' ms':'—')+'<br>'+t('有效 ','Valid ')+(s?.Count||0)+t(' · 无读数 ',' · Missing ')+(s?.Missing||0)+'</small></div>'
@@ -1156,5 +1171,6 @@ async function refresh(){
  }catch(e){$('notice').textContent=t('读取失败 ','Could not load ')+e.message}
 }
 initSchedules()
+historyView.init()
 refresh();setInterval(refresh,2000)
 </script></html>

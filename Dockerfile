@@ -1,6 +1,6 @@
 FROM golang:1.26-alpine AS build
 WORKDIR /src
-COPY go.mod *.go index.html schedules.js schedules.css ./
+COPY go.mod *.go index.html schedules.js schedules.css history.js history.css ./
 RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /web .
 
 FROM alpine:3.23

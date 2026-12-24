@@ -1,0 +1,145 @@
+#trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));gap:16px;margin-bottom:18px}
+#trends section{display:flex;flex-direction:column;margin:0;container-type:inline-size}
+#trends section>div:last-child{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+#trends .row{min-height:36px;gap:6px}
+#trends #plan{max-width:100%}
+#trends .empty{margin:auto;padding:36px 0}
+#trends select{max-width:100%;font-size:13px;padding:6px 9px}
+.trendPlot{display:block;width:100%;height:auto;max-height:278px;font:13px system-ui,"Microsoft YaHei",sans-serif;fill:#536b7b}
+.trendPlot circle{stroke:white;stroke-width:1.1}
+.trendLegend,.trendLegend span{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.trendLegend{gap:5px 16px;font-size:13px;margin-top:8px}
+.trendLegend b{font-weight:600;font-variant-numeric:tabular-nums}
+.trendLegend i,.baseColor:before,.testColor:before,.runHead .historyNetworks span:before{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.trendTime{display:block;margin-top:5px}
+#runOverview,#historyPage{overflow-wrap:anywhere}
+#historyPage{container-type:inline-size;--pad:20px;font-variant-numeric:tabular-nums}
+#historyPage button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#historyPage .icon{width:17px;height:17px}
+#historyPage .historyToolbar{margin-bottom:14px}
+#historyPage #historyPanel{padding:0;overflow:clip}
+.historyTop{padding:0 var(--pad);border-bottom:1px solid var(--rule)}
+.historyTop .cluster{gap:9px}
+.historyTop .historyTabs{gap:22px}
+#historyPage .historyTabs button{border:0;border-radius:0;height:64px;font-size:15px;position:relative;background:transparent;color:var(--muted);padding:0}
+#historyPage .historyTabs button[aria-pressed=true]{color:var(--teal)}
+.historyTabs button[aria-pressed=true]:after{content:"";height:3px;background:var(--teal);position:absolute;inset:auto 0 -1px;border-radius:4px 4px 0 0}
+.historyTabs b{font-size:12px;border-radius:6px;background:#eff3f6;padding:1px 7px;font-weight:580}
+.historyTabs button[aria-pressed=true] b{background:#def5ee}
+#issueCount{background:#fff1db;color:#954b0b}
+#historyPage .historyFilters{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:14px var(--pad)}
+.historyFilters select{max-width:min(240px,100%);font-size:14px}
+.historySwitch{display:flex;padding:3px;gap:2px;margin-left:auto;background:#f1f5f7;border-radius:8px}
+#historyPage .historySwitch button{padding:5px 13px;color:var(--muted);font-size:13px;border-radius:6px;border:none;background:transparent;white-space:nowrap}
+#historyPage .historySwitch button[aria-pressed=true]{background:white;color:var(--teal);box-shadow:0 1px 4px #0b2e431c}
+#historyPage .runGrid{display:grid;align-items:center;justify-content:stretch;grid-template-columns:92px minmax(144px,1.35fr) minmax(100px,.87fr) minmax(168px,1.5fr) 78px 18px;gap:12px;width:100%;text-align:left;padding-inline:var(--pad)}
+#historyPage .runGrid>*{min-width:0}
+.runHead{font-size:13px;background:#f6f9fb;color:var(--muted);padding-block:7px;border-block:1px solid var(--rule)}
+.runGrid>span:nth-child(5){text-align:right}
+.historyLatency{text-align:center}
+.historyLatency select{color:var(--teal);font-weight:600;border:0;padding:1px 2px;background:transparent}
+.historyNetworks{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.runHead .historyNetworks{margin-top:4px}
+.runHead .historyNetworks span:before{content:"";background:#008877;width:7px;height:7px;margin:0 4px 2px 0}
+.runHead .historyNetworks span:nth-child(2):before{background:#426bd8}
+.runHead .historyNetworks span:nth-child(3):before{background:#b76a15}
+#historyPage .runGroup{background:#f6f9fb;width:100%;border:0;border-radius:0;justify-content:flex-start;padding:9px var(--pad);font-weight:500;gap:9px;text-align:left}
+#historyPage .runGroup:not(:first-child){border-top:1px solid var(--rule)}
+#historyPage .runGroup:hover{background:#edf8f6}
+.runGroup b{font-weight:600}
+.runGroup small{margin-left:auto;white-space:nowrap}
+#historyPage .runGroup svg,#historyPage .runRow svg{width:15px;color:var(--muted)}
+#historyPage .runGrid svg{justify-self:end}
+#historyPage [aria-expanded=true] svg{transform:rotate(90deg);color:var(--teal)}
+#historyPage .runRow{font-weight:400;border:0;border-top:1px solid var(--rule);border-radius:0;padding-block:12px}
+#historyPage .runRow[aria-expanded=true],#historyPage .runRow:hover{background:#effaf7;color:var(--ink)}
+.runRow b{font-weight:600}
+.runRow small{display:block;margin-top:4px;font-size:12px}
+.runRow .issueNote{color:#934e13}
+.runRow .historyNetworks{font-weight:520}
+.runRow .netLabel{display:none}
+#historyGroups .loadRuns{display:flex;width:100%;padding:10px}
+.historyBottom{border-top:1px solid var(--rule);padding:12px var(--pad)}
+.historyDetail{padding:0 var(--pad) 8px;background:#effaf7}
+.historyDetail button{font-size:13px}
+.historySteps{margin:9px 0;border:1px solid var(--rule);border-radius:9px;background:white}
+.historyStep{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.historyStep b{flex:0 0 106px;font-weight:580}
+.historyStep small:first-of-type{flex:1}
+.historyStep+.historyStep{border-top:1px solid var(--rule)}
+.compareChoices{display:grid;grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);gap:14px;align-items:end;margin:16px 0 22px}
+.compareChoices label{display:grid;gap:6px;font-size:13px}
+.compareChoices select{width:100%;min-width:0;text-overflow:ellipsis}
+#historyPage #swapRuns{padding:9px;margin-bottom:2px}
+.baseColor:before,.testColor:before{content:"";margin-right:6px;vertical-align:1px}
+.baseColor:before,.metricBars i:first-child{background:#6686bc}
+.testColor:before,.metricBars i:last-child{background:#0e9b83}
+.metricRow{display:grid;grid-template-columns:112px minmax(70px,1fr) 85px 85px 148px;align-items:center;gap:12px;text-align:right;font-size:14px;padding:15px 0;border-top:1px solid var(--rule)}
+.metricHeading{color:var(--muted);font-size:13px;border-top:0;padding:8px 0}
+.metricRow span:first-child{text-align:left}
+.metricRow b{font-weight:620}
+.metricBars{display:grid;gap:5px}
+.metricBars i{display:block;height:9px;border-radius:0 5px 5px 0}
+.metricRow .improved{color:var(--teal)}
+.metricRow .declined{color:#aa3429}
+#historyPage .compareNote{background:#f3f6f8;border-radius:8px;padding:10px 14px;font-size:13px;margin:10px 0 18px}
+#historyPage h3{margin:14px 0 8px;font-size:15px}
+.compareStep{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;border-top:1px solid var(--rule);padding:10px 0}
+.compareStep span:not(:first-child){justify-self:end;text-align:right}
+@container (max-width:830px){
+ #historyPage>section{--pad:15px}
+ #historyPage .runGrid{grid-template-columns:75px minmax(110px,1.3fr) minmax(86px,.95fr) minmax(144px,1.55fr) 66px 17px;gap:8px}
+ #historyPage .runRow{font-size:13px}
+ #historyPage .historyFilters select{font-size:13px;max-width:155px;padding-inline:9px}
+ .metricRow{grid-template-columns:98px 1fr 72px 72px 118px;gap:8px;font-size:13px}
+}
+@container (max-width:715px){
+ #historyPage .historyFilters{display:grid;grid-template-columns:1fr 1fr 1fr}
+ #historyPage .historyFilters select{width:100%;max-width:100%;min-width:0}
+ .historyFilters .historySwitch{grid-column:1/-1;margin-left:0;justify-self:start}
+ #historyPage .runGrid{grid-template-columns:64px minmax(96px,1.2fr) minmax(76px,.88fr) minmax(135px,1.55fr) 56px 15px;gap:6px}
+ #historyPage .runHead,#historyPage .runRow{font-size:12px}
+ .runGrid small{font-size:12px}
+ .historyStep{gap:6px}
+ .historyStep b{flex-basis:85px}
+}
+@container (max-width:600px){
+ #historyPage>section{--pad:12px}
+ #historyPage .historyTop{padding-block:9px;gap:7px}
+ #historyPage .historyTabs{gap:13px}
+ #historyPage .historyTabs button{height:37px;font-size:14px}
+ #historyPage .historyTabs button[aria-pressed=true]:after{bottom:-3px}
+ .historyTop .cluster:last-child button{padding:7px 10px;font-size:13px}
+ #historyPage .historyFilters{grid-template-columns:1fr 1fr;padding-block:12px;gap:8px}
+ .historyFilters .historySwitch{grid-column:auto;justify-self:stretch}
+ .historyFilters .historySwitch button{flex:1}
+ #historyPage .runHead{display:flex;justify-content:space-between}
+ #historyPage .runHead>span:not(:nth-child(2)),#historyPage .runHead .historyNetworks{display:none}
+ #historyPage .runRow{grid-template-columns:52px minmax(70px,1fr) auto 14px;gap:7px;align-items:center}
+ .runRow>svg{grid-column:4;grid-row:1}
+ .runRow .historyNetworks{grid-column:1/3;display:flex;flex-wrap:wrap;gap:3px 10px;text-align:left}
+ .runRow>span:nth-child(5){grid-column:3/5}
+ .runRow .netLabel{display:inline;color:var(--muted);font-weight:420}
+ .runRow>span:nth-child(3){max-width:104px}
+ .runRow .pill{padding-inline:6px}
+ .runRow>span:first-child small{font-size:11px}
+ .runGroup small,.historyBottom{font-size:12px}
+ .historyStep{display:grid;grid-template-columns:1fr auto auto;gap:5px;padding:8px}
+ .historyStep small:first-of-type{grid-column:1/-1;grid-row:2}
+ .historyStep small:empty:first-of-type{display:none}
+ .compareChoices{grid-template-columns:minmax(0,1fr);gap:12px;position:relative}
+ .compareChoices #swapRuns{position:absolute;right:0;top:-43px}
+ .metricRow{grid-template-columns:minmax(50px,1.2fr) minmax(42px,1fr) minmax(42px,1fr) minmax(72px,1.6fr);gap:7px;font-size:12px}
+ .metricHeading span:nth-child(2){display:none}
+ .metricBars{grid-row:2;grid-column:1/-1;gap:3px}
+ .metricBars i{height:6px}
+ .compareStep,.historyStep,.historyStep small{font-size:12px}
+ #historyPage .historySwitch button{padding-inline:7px}
+}
+@container (max-width:460px){
+ #trends .trendPlot{font-size:15px}
+}
+@container (max-width:360px){
+ #trends .trendPlot{font-size:20px}
+ .trendLegend{gap:5px 12px;font-size:12px}
+}

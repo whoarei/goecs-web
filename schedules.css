@@ -1,5 +1,5 @@
 /* Shared with the dashboard and history, where schedule names can wrap. */
-.triggerSource,#plan,.history small,#pickList small,.planQuestion,#planNotice,.planOverlap{overflow-wrap:anywhere}
+.triggerSource,#plan,#pickList small,.planQuestion,#planNotice,.planOverlap{overflow-wrap:anywhere}
 #scheduleOverview{container-type:inline-size;--schedule-pad:22px}
 #scheduleOverview section{padding:0}
 #scheduleOverview .scheduleHead{padding:15px var(--schedule-pad);gap:10px}
