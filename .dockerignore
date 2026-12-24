@@ -1,9 +1,9 @@
 *
-!*.go
 !go.mod
-!index.html
-!schedules.js
-!schedules.css
-!history.js
-!history.css
+!main.go
+!internal/**/*.go
+!web/*.go
+!web/index.html
+!web/js/*.js
+!web/css/*.css
 !engine.sh

@@ -240,6 +240,21 @@ sudo systemctl daemon-reload
 
 服务启动失败时，原生安装用 `sudo journalctl -u goecs-web -n 50 --no-pager` 查看日志，Docker 用 `docker compose logs --tail 50 web`。
 
----
+## 开发
 
-开发者可参考[需求文档](docs/需求文档.md)和[设计文档](docs/设计文档.md)。在 Linux 下运行 `go test ./...`。前端文件嵌入 Web 程序，修改后需重新构建。
+| 位置 | 负责内容 |
+| --- | --- |
+| [main.go](main.go) | 设置文件权限掩码，监听退出信号，启动服务 |
+| [internal/server](internal/server/) | HTTP 与认证、计划管理、任务执行、状态恢复和历史清理 |
+| [internal/schedule](internal/schedule/) | 计划校验、时区和时间窗口计算、同一分钟的任务合并 |
+| [internal/engine](internal/engine/) | 构造 GoECS 参数、管理子进程、解析报告和统计指标 |
+| [web](web/) | 页面模板、[脚本](web/js/)和[样式](web/css/)，由 Go 直接嵌入二进制 |
+
+测试文件与实现放在同一包。在 Linux 上使用 Go 1.26.3 或更高版本，从项目根目录运行测试并构建程序。修改前端后也需重新构建，无需安装 Node.js。
+
+```sh
+go test ./...
+CGO_ENABLED=0 go build -trimpath -o goecs-web .
+```
+
+更多细节见[需求文档](docs/需求文档.md)和[设计文档](docs/设计文档.md)。

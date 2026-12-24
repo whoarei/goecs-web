@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"encoding/json"
@@ -47,7 +47,7 @@ var errStale = errors.New("selection_changed")
 
 // Caller holds mu. Validate the entire selection before touching any files.
 // Retain the exact pointer for an active run; execute updates it in place.
-func (req cleanupRequest) nextState() (State, error) {
+func (req cleanupRequest) nextState(state State) (State, error) {
 	selected := make(map[string]bool, len(req.IDs))
 	for _, id := range req.IDs {
 		selected[id] = false
@@ -102,10 +102,10 @@ func runDirectory(id string) (bool, error) {
 	return true, nil
 }
 
-func (req cleanupRequest) preview() (cleanupPreview, error) {
-	mu.Lock()
-	_, err := req.nextState()
-	mu.Unlock()
+func (s *server) previewCleanup(req cleanupRequest) (cleanupPreview, error) {
+	s.mu.Lock()
+	_, err := req.nextState(s.state)
+	s.mu.Unlock()
 	result := cleanupPreview{Count: len(req.IDs)}
 	if err != nil {
 		return result, err
@@ -140,10 +140,10 @@ func (req cleanupRequest) preview() (cleanupPreview, error) {
 	return result, nil
 }
 
-func (req cleanupRequest) apply() error {
-	mu.Lock()
-	defer mu.Unlock()
-	next, err := req.nextState()
+func (s *server) applyCleanup(req cleanupRequest) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next, err := req.nextState(s.state)
 	if err != nil {
 		return err
 	}
@@ -160,25 +160,25 @@ func (req cleanupRequest) apply() error {
 	// Reserve space for the new index before deleting anything. Do not copy
 	// report data. On an I/O error keep the old index so cleanup can be retried.
 	if err := prepareState(next); err != nil {
-		if info, statErr := os.Lstat("state.tmp"); statErr == nil && info.Mode().IsRegular() {
-			_ = os.Remove("state.tmp")
+		if info, statErr := os.Lstat(stateTemp); statErr == nil && info.Mode().IsRegular() {
+			_ = os.Remove(stateTemp)
 		}
 		return err
 	}
-	defer os.Remove("state.tmp")
+	defer os.Remove(stateTemp)
 	for _, id := range dirs {
 		if err := os.RemoveAll(id); err != nil {
 			return err
 		}
 	}
-	if err := os.Rename("state.tmp", "state.json"); err != nil {
+	if err := os.Rename(stateTemp, stateFile); err != nil {
 		return err
 	}
-	state = next
+	s.state = next
 	return nil
 }
 
-func handleCleanup(w http.ResponseWriter, r *http.Request) {
+func (s *server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		http.Error(w, "POST required", 405)
 		return
@@ -193,9 +193,9 @@ func handleCleanup(w http.ResponseWriter, r *http.Request) {
 	var err error
 	result := cleanupPreview{Count: len(req.IDs)}
 	if req.Confirm {
-		err = req.apply()
+		err = s.applyCleanup(req)
 	} else {
-		result, err = req.preview()
+		result, err = s.previewCleanup(req)
 	}
 	if errors.Is(err, errStale) {
 		http.Error(w, errStale.Error(), 409)

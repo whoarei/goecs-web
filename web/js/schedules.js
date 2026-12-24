@@ -339,3 +339,76 @@ function initSchedules(){
   else closePlanQuestion()
  })
 }
+
+// Keep whole days in the duration even when the clock wraps past midnight.
+const dayMinutes=24*60
+let followStart=false,previewMinute='',automaticName=false
+function clockMinutes(value){
+ const [hours,minutes]=value.split(':').map(Number)
+ return hours*60+minutes
+}
+function durationValue(){
+ const hours=$('durationHours').valueAsNumber,minutes=$('durationMinutes').valueAsNumber
+ if(!Number.isInteger(hours)||hours<0||!Number.isInteger(minutes)||minutes<0||minutes>59)return NaN
+ if(!Number.isSafeInteger(hours*60+minutes))return NaN
+ return hours*60+minutes
+}
+function setDuration(minutes){
+ $('durationHours').value=Math.floor(minutes/60)
+ $('durationMinutes').value=minutes%60
+}
+function setStartNow(){
+ followStart=true
+ $('start').value=displayClock.time(new Date()).slice(11,16)
+}
+function endDay(start,duration){
+ return Math.floor(duration/dayMinutes)+Math.floor((clockMinutes(start)+duration%dayMinutes)/dayMinutes)
+}
+function dayLabel(days){
+ if(!days)return ''
+ return days===1?t('次日','Next day'):t(days+' 天后','+'+days+' days')
+}
+function addDays(date,days){
+ const d=new Date(date+'T00:00:00Z')
+ d.setUTCDate(d.getUTCDate()+days)
+ return Number.isFinite(d.getTime())?d.toISOString().split('T')[0]:dayLabel(days)
+}
+function previewDate(start){
+ const plan=planDraft
+ if(plan.Enabled&&plan.StartDate&&plan.Start===start)return plan.StartDate
+ const now=displayClock.time(new Date())
+ return addDays(now.slice(0,10),start<now.slice(11,16)?1:0)
+}
+function scheduleLabel(start,end,interval,duration,unlimited,date){
+ const suffix=t(' · 每 ',' · every ')+interval+t(' 分钟',' min')
+ if(unlimited)return date+' '+start+t(' 起 · 不限时',' · No end')+suffix
+ if(duration>=dayMinutes)return date+' '+start+' – '+addDays(date,endDay(start,duration))+' '+end+suffix
+ return t('每日 ','Daily ')+start+' – '+(end<start?t('次日 ','next day '):'')+end+suffix
+}
+function planWindow(){
+ const Start=$('start').value,Unlimited=$('unlimited').checked,Interval=$('interval').valueAsNumber
+ const DurationMinutes=Unlimited?0:durationValue()
+ const End=Start&&DurationMinutes?shortClock(clockMinutes(Start)+DurationMinutes%dayMinutes):''
+ return {Start,End,Unlimited,DurationMinutes,Interval}
+}
+function timeError({Start,Unlimited,DurationMinutes,Interval}){
+ if(!Start)return t('请选择开始时间。','Choose a start time.')
+ if(!Unlimited&&!DurationMinutes)return t('时长至少 1 分钟，分钟栏为 0 至 59。','Enter a positive duration with 0–59 in the minutes field.')
+ if(!Number.isInteger(Interval)||Interval<5||Interval>240)return t('间隔须为 5 至 240 分钟的整数。','Enter a whole number from 5 to 240 minutes.')
+ return ''
+}
+function updateWindowPreview(){
+ if(!planDraft)return
+ previewMinute=displayClock.time(new Date()).slice(0,16)
+ const win=planWindow(),error=timeError(win)
+ const {Unlimited}=win
+ $('durationHours').disabled=$('durationMinutes').disabled=Unlimited
+ $('openEnded').hidden=!Unlimited
+ $('windowPreview').className=error?'danger':'muted'
+ const zone=displayClock.zone===defaultZone?t('北京时间','Beijing time'):displayClock.zone
+ const preview=error||planSummary(win)+' · '+zone
+ if($('windowPreview').textContent!==preview)$('windowPreview').textContent=preview
+ syncPlanName(win)
+ previewOverlaps(error,win)
+ $('savePlan').disabled=!!error
+}

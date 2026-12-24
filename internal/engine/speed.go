@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -57,7 +57,7 @@ func speedStats(text string) *SpeedStats {
 	return &SpeedStats{SpeedPoint: SpeedPoint{Upload: median(up), Download: median(down)}, Nodes: nodes}
 }
 
-func readSpeed(id string) *SpeedStats {
+func ReadSpeed(id string) *SpeedStats {
 	if _, err := strconv.ParseUint(id, 10, 64); err != nil {
 		return nil
 	}
@@ -71,18 +71,4 @@ func readSpeed(id string) *SpeedStats {
 		return nil
 	}
 	return speedStats(report.Text)
-}
-
-// Existing summaries survive file cleanup. Never try to reconstruct an
-// absent report, or start the engine to fill a gap in a historical series.
-func backfillSpeed(r *Run) {
-	if r.Speed != nil || r.FilesCleared {
-		return
-	}
-	for _, step := range r.Steps {
-		if step.Key == "speed" {
-			r.Speed = readSpeed(r.ID)
-			return
-		}
-	}
 }
