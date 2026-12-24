@@ -5,6 +5,7 @@ const groups=[
 ]
 const presets={peak:['ping','tcp','backtrace'],hardware:groups[0],all:groups.flat(),none:[]}
 const itemsOf=form=>[...form.querySelectorAll('.checks input:checked')].map(box=>box.value)
+const resetsParameters=form=>form===formPages.new||(form===formPages.schedule&&!planDraft?.Start)
 const dirty=new Set()
 function feedback(form,message='',error=false){
  const output=form.querySelector('.feedback')
@@ -16,6 +17,9 @@ function choose(form,keys){
 }
 function updatePicker(form){
  const items=itemsOf(form)
+ const reset=form.querySelector('.reset')
+ reset.disabled=resetsParameters(form)&&!items.some(k=>state.Fields[k])
+ reset.title=resetsParameters(form)?t('将已选项目的参数恢复为全局默认值','Restore global defaults for the selected tests'):''
  if(form===formPages.new)form.querySelector('[type=submit]').disabled=!items.length
  if(!items.length)feedback(form,t('请选择测评项目。','Select at least one test.'))
  form.querySelector('.picker .countLabel').textContent=items.length+' / '+presets.all.length
@@ -128,10 +132,9 @@ function initForms(){
   }
   form.oninput=changed
   form.querySelector('.reset').onclick=()=>{
-   if(key==='schedule'&&!planDraft.Start){
-    parameters.reset(form)
-    choose(form,presets.peak)
-    changed()
+   if(resetsParameters(form)){
+    parameters.restoreDefaults(form)
+    feedback(form,t('已将所选项目的参数恢复为全局默认值。','Restored global parameters for the selected tests.'))
    }else resetDraft(key)
   }
   form.onsubmit=e=>{e.preventDefault();submitForm(key)}

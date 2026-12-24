@@ -63,6 +63,13 @@ const parameters=(()=>{
   if(same(k,values,original(form,k)))delete edits[k]
   else edits[k]=values
  }
+ // Restore values in place so unchecked drafts and open rows survive.
+ function restoreDefaults(form,keys=selected(form)){
+  for(const k of keys){
+   if(state.Fields[k])edit(form,k,isPrefs(form)?factory(k):{...state.Defaults[k]})
+  }
+  form.dispatchEvent(new Event('input'))
+ }
  function build(form,draft){
   const host=form.querySelector('.paramList'),prefs=isPrefs(form)
   const note=prefs?t('用于新建测评和新计划','Defaults for new runs and schedules'):
@@ -75,10 +82,7 @@ const parameters=(()=>{
    resetAll.type='button'
    resetAll.className='link'
    resetAll.textContent=t('全部恢复初始值','Reset all test defaults')
-   resetAll.onclick=()=>{
-    for(const k of selected(form))edit(form,k,factory(k))
-    form.dispatchEvent(new Event('input'))
-   }
+   resetAll.onclick=()=>restoreDefaults(form)
    host.querySelector('.paramHeading .cluster:last-child').append(resetAll)
   }
   draft.rows={}
@@ -140,8 +144,7 @@ const parameters=(()=>{
    resetRow.className='row paramRestore'
    resetRow.innerHTML='<small></small><button type=button class=link>'+(prefs?t('恢复初始值','Reset to built-in'):t('使用全局值','Use global values'))+'</button>'
    resetRow.querySelector('button').onclick=()=>{
-    edit(form,k,prefs?factory(k):{...state.Defaults[k]})
-    form.dispatchEvent(new Event('input'))
+    restoreDefaults(form,[k])
     head.focus({preventScroll:true})
    }
    box.append(resetRow)
@@ -193,5 +196,5 @@ const parameters=(()=>{
   }
   return result
  }
- return {reset,render,collect,signature,recorded,describe,stepNote,metricNote}
+ return {reset,restoreDefaults,render,collect,signature,recorded,describe,stepNote,metricNote}
 })()
