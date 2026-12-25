@@ -54,7 +54,11 @@ func (s *server) undoPlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func decodeInput(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	limit := int64(4096)
+	if r.URL.Path == "/plans" {
+		limit = 64 << 10 // allow a full year of dates plus parameter snapshots
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if dec.Decode(dst) != nil || dec.Decode(new(any)) != io.EOF {
 		code := "invalid_plan"
@@ -125,6 +129,10 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request) {
 		if path == "/plans/toggle" {
 			p = previous
 			p.Enabled = *change.Enabled
+		} else if previous.Repeat != "" && p.Repeat == "" {
+			// A stale editor must not replace selected dates with a daily plan.
+			http.Error(w, "plan_changed", 409)
+			return
 		}
 	} else if p.Revision != 0 {
 		http.Error(w, "invalid_plan", 400)
@@ -149,7 +157,14 @@ func (s *server) handlePlan(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid_time_zone", 400)
 		return
 	}
-	p.Anchor(previous, time.Now().In(zone))
+	local := time.Now().In(zone)
+	// A zone change can invalidate a future clock time. It must never
+	// prevent the operator from switching an existing plan off.
+	if (path != "/plans/toggle" || p.Enabled) && !p.DatesAvailable(previous, local) {
+		http.Error(w, "dates_elapsed", 400)
+		return
+	}
+	p.Anchor(previous, local)
 	p.Configured = true
 	p.Revision++
 	if index < 0 {

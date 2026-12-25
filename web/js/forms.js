@@ -69,16 +69,17 @@ function resetDraft(key){
   $('enable').checked=plan.Enabled
   $('unlimited').checked=!!plan.Unlimited
   $('interval').value=plan.Interval||30
+  followStart=false
   if(!plan.Start){
    setDuration(6*60)
-   setStartNow()
+   $('start').value='20:00'
   }else{
-   followStart=false
    $('start').value=plan.Start
-   if(plan.Unlimited)setDuration(6*60)
+   if(plan.Unlimited||singleRound(plan))setDuration(6*60)
    else if(plan.DurationMinutes)setDuration(plan.DurationMinutes)
    else setDuration((clockMinutes(plan.End)-clockMinutes(plan.Start)+dayMinutes)%dayMinutes)
   }
+  datePicker.reset(plan)
  }else choose(form,presets.peak)
  dirty.delete(key)
  feedback(form)
@@ -113,6 +114,7 @@ function initForms(){
    }
   }
   if(key==='schedule'){
+   datePicker.init(changed)
    $('startNow').onclick=()=>{setStartNow();changed()}
    $('start').oninput=()=>{followStart=false}
    $('planName').oninput=e=>{

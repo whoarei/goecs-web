@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"goecs-web/internal/schedule"
 )
@@ -15,6 +16,34 @@ import (
 type planResult struct {
 	schedule.Plan
 	Undo string
+}
+
+func TestCalendarPlanAPI(t *testing.T) {
+	s := historyFixture(t)
+	p := schedule.Plan{Name: "Dates", Repeat: "dates", Start: "08:00", Items: []string{"ping"}, Enabled: true}
+	first := time.Now().UTC().AddDate(0, 0, 3)
+	for i := range 366 {
+		p.Dates = append(p.Dates, first.AddDate(0, 0, i).Format(time.DateOnly))
+	}
+	saved := s.planPost(t, "/plans", p, 200)
+	if !slices.Equal(saved.Dates, p.Dates) || saved.StartDate != "" {
+		t.Fatal("dates not preserved")
+	}
+	s.assertHistorySaved(t)
+	legacy := saved.Plan
+	legacy.Repeat, legacy.Dates, legacy.Interval, legacy.End = "", nil, 30, "09:00"
+	s.planPost(t, "/plans", legacy, 409)
+	toggle := map[string]any{"ID": saved.ID, "Revision": saved.Revision, "Enabled": false}
+	off := s.planPost(t, "/plans/toggle", toggle, 200)
+	s.planPost(t, "/plans/undo", map[string]string{"Undo": off.Undo}, 200)
+	if !s.state.Plans[1].Enabled || !slices.Equal(s.state.Plans[1].Dates, p.Dates) {
+		t.Fatal("undo lost dates")
+	}
+	p.Repeat, p.Dates = "once", []string{"2001-01-01"}
+	s.planPost(t, "/plans", p, 400)
+	p.Dates = []string{saved.Dates[0]}
+	s.planPost(t, "/plans", p, 200)
+	s.assertHistorySaved(t)
 }
 
 func (s *server) planPost(t *testing.T, path string, payload any, want int) planResult {

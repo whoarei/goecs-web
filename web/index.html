@@ -210,6 +210,7 @@
       <button data-day="0" aria-pressed=true data-i18n="time.today"></button>
       <button data-day="1" aria-pressed=false data-i18n="time.tomorrow"></button>
      </div>
+     <input id=timelineDate type=date>
      <button class=planIcon id=foldTimeline aria-expanded=true aria-controls="timelinePlot mergeInfo"><svg class=icon aria-hidden="true"><use href="#i-arrow"/></svg></button>
     </div>
    </div>
@@ -241,35 +242,78 @@
     <h2 id=planEditorTitle tabindex="-1"></h2>
     <label class=enablePlan><span data-i18n="plan.enabled"></span><input type=checkbox id=enable role=switch></label>
    </div>
-   <div class=fieldLabel>
-    <label for=planName data-i18n="plan.name"></label>
-    <button type=button id=autoPlanName class=link hidden data-i18n="plan.autoName"></button>
-   </div>
-   <textarea id=planName rows=1 maxlength=40 autocomplete=off spellcheck=false></textarea>
-   <div class=timeFields>
+   <div class=planGrid>
     <div>
-     <div class=fieldLabel><label for=start data-i18n="plan.start"></label><button type=button id=startNow class=link data-i18n="plan.now"></button></div>
-     <input type=time id=start required>
+     <div class=fieldLabel>
+      <label for=planName data-i18n="plan.name"></label>
+      <button type=button id=autoPlanName class=link hidden data-i18n="plan.autoName"></button>
+     </div>
+     <textarea id=planName rows=1 maxlength=40 autocomplete=off spellcheck=false></textarea>
     </div>
     <div>
-     <div class=fieldLabel><span id=durationLabel data-i18n="plan.duration"></span><label class=unlimited><input type=checkbox id=unlimited><span data-i18n="plan.unlimited"></span></label></div>
-     <div class="unitBox durationBox" role=group aria-labelledby=durationLabel>
-      <input type=number id=durationHours min=0 step=1 required inputmode=numeric>
-      <label for=durationHours data-i18n="time.h"></label>
-      <input type=number id=durationMinutes min=0 max=59 step=1 required inputmode=numeric>
-      <label for=durationMinutes data-i18n="time.min"></label>
-      <span id=openEnded hidden data-i18n="plan.untilDisabled"></span>
+     <span class=fieldLabel id=repeatLabel data-i18n="plan.repeat"></span>
+     <div class=repeatModes role=group aria-labelledby=repeatLabel>
+      <button type=button data-repeat=once data-i18n="plan.once"></button>
+      <button type=button data-repeat=dates data-i18n="plan.dates"></button>
+      <button type=button data-repeat=daily data-i18n="plan.everyDay"></button>
      </div>
     </div>
-    <div>
-     <label class=fieldLabel for=interval data-i18n="plan.interval"></label>
-     <div class=unitBox>
-      <input type=number min=5 max=240 required id=interval inputmode=numeric aria-describedby=intervalUnit>
-      <label for=interval id=intervalUnit data-i18n="time.min"></label>
+    <div class=planCalendar>
+     <div class="row monthHead">
+      <strong id=planMonth aria-live=polite></strong>
+      <div>
+       <button type=button id=prevMonth><svg class=icon aria-hidden=true><use href="#i-arrow"/></svg></button>
+       <button type=button id=thisMonth data-i18n="plan.thisMonth"></button>
+       <button type=button id=nextMonth><svg class=icon aria-hidden=true><use href="#i-arrow"/></svg></button>
+      </div>
      </div>
+     <div id=weekDays aria-hidden=true></div>
+     <div id=calendarDays role=group aria-labelledby=planMonth></div>
+    </div>
+    <div class=planOptions>
+     <div class=dateSelection>
+      <div class=fieldLabel>
+       <span id=dateLabel></span>
+       <button type=button class=link id=clearDates data-i18n="plan.clear"></button>
+      </div>
+      <div id=selectedDates aria-live=polite></div>
+     </div>
+     <div class=timeFields>
+      <div>
+       <div class=fieldLabel><label for=start data-i18n="plan.start"></label><button type=button id=startNow class=link data-i18n="plan.now"></button></div>
+       <input type=time id=start required>
+      </div>
+      <div id=frequencyField>
+       <label for=frequency class=fieldLabel data-i18n="plan.frequency"></label>
+       <select id=frequency>
+        <option value=single data-i18n="plan.single"></option>
+        <option value=batch data-i18n="plan.batch"></option>
+       </select>
+      </div>
+     </div>
+     <div class=timeFields id=batchFields>
+      <div>
+       <div class=fieldLabel><span id=durationLabel data-i18n="plan.duration"></span><label class=unlimited><input type=checkbox id=unlimited><span data-i18n="plan.unlimited"></span></label></div>
+       <div class="unitBox durationBox" role=group aria-labelledby=durationLabel>
+        <input type=number id=durationHours min=0 step=1 required inputmode=numeric>
+        <label for=durationHours data-i18n="time.h"></label>
+        <input type=number id=durationMinutes min=0 max=59 step=1 required inputmode=numeric>
+        <label for=durationMinutes data-i18n="time.min"></label>
+        <span id=openEnded hidden data-i18n="plan.untilDisabled"></span>
+       </div>
+      </div>
+      <div>
+       <label class=fieldLabel for=interval data-i18n="plan.interval"></label>
+       <div class=unitBox>
+        <input type=number min=5 max=240 required id=interval inputmode=numeric aria-describedby=intervalUnit>
+        <label for=interval id=intervalUnit data-i18n="time.min"></label>
+       </div>
+      </div>
+     </div>
+     <div id=windowPreview role=status></div>
     </div>
    </div>
-   <p id=windowPreview role=status></p>
+   <div class="row planNext"><span class=muted id=planNext></span><button type=button id=previewPlan data-i18n="plan.previewButton"></button></div>
    <div class="row planOverlap" id=planOverlap hidden><span></span><button type=button id=shiftPlan data-i18n="plan.shift"></button></div>
   </section>
   <div class=picker></div>
@@ -334,6 +378,14 @@
 <footer class=muted data-i18n="about.footer"></footer>
 </main>
 </div>
+<dialog id=planPreview aria-labelledby=previewTitle>
+ <div class=row><h2 id=previewTitle data-i18n="plan.preview"></h2><small id=previewZone></small></div>
+ <p id=previewName></p>
+ <div id=previewSlots></div>
+ <button type=button id=moreDates class=link data-i18n="plan.showMore"></button>
+ <p id=previewHint></p>
+ <form method=dialog><button class=primary data-i18n="plan.return"></button></form>
+</dialog>
 <dialog id=historyPicker aria-labelledby=pickerTitle>
  <div class=row><h2 id=pickerTitle></h2><small id=pickerZone></small></div>
  <p id=pickerScope></p>
@@ -413,6 +465,7 @@
 <script src="/i18next.min.js"></script>
 <script src="/i18n.js"></script>
 <script src="/schedules.js"></script>
+<script src="/calendar.js"></script>
 <script src="/history-data.js"></script>
 <script src="/bandwidth.js"></script>
 <script src="/history.js"></script>

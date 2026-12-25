@@ -51,3 +51,35 @@ func TestScheduleTickOnceEvenWhenBusy(t *testing.T) {
 		t.Fatal("merged run not persisted", err)
 	}
 }
+
+func TestFinalTriggerSurvivesRestart(t *testing.T) {
+	for _, busy := range []bool{false, true} {
+		s := historyFixture(t)
+		s.state.Runs = nil
+		s.state.Plans = []schedule.Plan{{
+			ID: "one", Name: "One", Revision: 1, Repeat: "once", Dates: []string{"2027-01-01"},
+			Start: "08:30", Enabled: true, Items: []string{"ping"},
+		}}
+		s.state.Settings.TimeZone = "UTC"
+		wantRuns := 1
+		if busy {
+			s.stop = func() {}
+			wantRuns = 0
+		}
+		at := time.Date(2027, 1, 1, 8, 30, 0, 0, time.UTC)
+		var last int64
+		s.scheduleTick(at, time.UTC, &last)
+		s.workers.Wait()
+		restarted := &server{ctx: s.ctx}
+		if err := restarted.restore(); err != nil {
+			t.Fatal(err)
+		}
+		last = 0
+		restarted.scheduleTick(at.Add(5*time.Second), time.UTC, &last)
+		restarted.workers.Wait()
+		p := restarted.state.Plans[0]
+		if p.Enabled || p.Revision != 2 || len(restarted.state.Runs) != wantRuns {
+			t.Fatal("final trigger not consumed", busy, p, restarted.state.Runs)
+		}
+	}
+}

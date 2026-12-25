@@ -17,6 +17,8 @@ type Plan struct {
 	Revision        uint64
 	Items           []string
 	Params          engine.Options `json:",omitempty"`
+	Repeat          string         `json:",omitempty"`
+	Dates           []string       `json:",omitempty"` // sorted local start dates
 	Start, End      string
 	DurationMinutes int64  `json:",omitempty"`
 	Unlimited       bool   `json:",omitempty"`
@@ -44,15 +46,15 @@ func (p Plan) Tests() []engine.Test {
 
 // Valid permits manual runs and legacy drafts without a time window.
 func (p Plan) Valid() bool {
-	optional := !p.Enabled && p.DurationMinutes == 0 && !p.Unlimited
-	return p.validItems() && (optional || p.validWindow())
+	optional := !p.Enabled && p.Repeat == "" && p.DurationMinutes == 0 && !p.Unlimited
+	return p.validItems() && p.validRepeat() && (optional || p.validWindow())
 }
 
 // ValidSchedule also requires a name and a complete window, even when disabled.
 func (p Plan) ValidSchedule() bool {
 	return p.Name != "" && p.Name == strings.TrimSpace(p.Name) &&
 		utf8.RuneCountInString(p.Name) <= 40 && strings.IndexFunc(p.Name, unicode.IsControl) == -1 &&
-		p.validItems() && p.validWindow()
+		p.validItems() && p.validRepeat() && p.validWindow()
 }
 
 func (p Plan) validItems() bool {

@@ -1,7 +1,7 @@
 function renderDashboard(){
  const runs=state.Runs,activePlans=state.Plans.filter(p=>p.Enabled)
  const p=activePlans[0]
- $('plan').textContent=(!p?t('board.off'):activePlans.length===1?p.Name+' · '+scheduleLabel(p.Start,p.End,p.Interval,p.DurationMinutes,p.Unlimited,p.StartDate):t('board.enabled',{count:activePlans.length}))+' · '+(state.Settings.TimeZone||defaultZone)
+ $('plan').textContent=(!p?t('board.off'):activePlans.length===1?p.Name+' · '+scheduleLabel(p):t('board.enabled',{count:activePlans.length}))+' · '+(state.Settings.TimeZone||defaultZone)
  const r=runs.find(run=>run.ID===selectedRunID)||runs[0]
  selectedRunID=r?.ID||''
  $('emptyRun').hidden=!!r

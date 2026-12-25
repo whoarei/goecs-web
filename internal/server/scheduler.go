@@ -38,19 +38,20 @@ func (s *server) scheduleTick(at time.Time, zone *time.Location, last *int64) {
 	items, refs, changed := schedule.CollectDue(s.state.Plans, at, zone)
 	if changed {
 		s.undo = nil
-		s.persist()
 	}
 	minute := at.Unix() / 60
-	if len(refs) == 0 || *last == minute {
-		return
+	if len(refs) > 0 && *last != minute {
+		// A busy minute is consumed too, even if the worker finishes before the next tick.
+		*last = minute
+		if len(s.state.Runs) == 0 || s.state.Runs[0].Start.Unix()/60 != minute {
+			err := s.launch(items, "定时", refs...)
+			if err == nil {
+				return // launch saved the run and the final trigger in the same snapshot
+			}
+			log.Printf("schedule (%d plans): %v", len(refs), err)
+		}
 	}
-	// A busy minute is consumed too. Never start a second run if the
-	// first one finishes before the next tick or the service restarts.
-	*last = minute
-	if len(s.state.Runs) > 0 && s.state.Runs[0].Start.Unix()/60 == minute {
-		return
-	}
-	if err := s.launch(items, "定时", refs...); err != nil {
-		log.Printf("schedule (%d plans): %v", len(refs), err)
+	if changed {
+		s.persist()
 	}
 }
