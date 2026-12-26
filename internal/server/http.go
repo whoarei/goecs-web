@@ -37,6 +37,9 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch r.URL.Path {
+	case "/librespeed":
+		s.speedtest.ServeHTTP(w, r)
+		return
 	case "/cleanup":
 		s.handleCleanup(w, r)
 		return

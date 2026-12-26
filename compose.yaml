@@ -8,8 +8,15 @@ services:
         published: "${WEB_PORT:-8787}"
         host_ip: "${WEB_HOST:-127.0.0.1}"
         protocol: tcp
+      - target: 8989
+        published: "${SPEEDTEST_PORT:-8989}"
+        host_ip: "${SPEEDTEST_HOST:-127.0.0.1}"
+        protocol: tcp
     environment:
       WEB_USERNAME: "${WEB_USERNAME:-admin}"
       WEB_PASSWORD: ${WEB_PASSWORD:?Set WEB_PASSWORD in .env}
+      SPEEDTEST_ADDR: "0.0.0.0:8989"
+      SPEEDTEST_URL: "${SPEEDTEST_URL:-http://127.0.0.1:8989}"
+      SPEEDTEST_PROXY: "${SPEEDTEST_PROXY:-}"
     volumes:
       - ./data:/data

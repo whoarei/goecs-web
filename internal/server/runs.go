@@ -74,7 +74,14 @@ func (s *server) execute(ctx context.Context, r *Run) {
 			}
 			s.persist()
 		}
+		var release func()
+		if st.Key == "speed" && s.speedtest != nil {
+			release = s.speedtest.Reserve(ctx)
+		}
 		result := runner.Measure(ctx, r.ID, st.Key, st.Variant)
+		if release != nil {
+			release()
+		}
 
 		s.mu.Lock()
 		st.Seconds = int(time.Since(start).Seconds())

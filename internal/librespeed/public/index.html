@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>GoECS · LibreSpeed</title>
+<link rel="stylesheet" href="client.css">
+<script defer src="client.js"></script>
+</head>
+<body>
+<main>
+ <header>
+  <div class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#57dfc5"/><path d="M4 17H10L14 8L19 24L23 14H28" stroke="#102635" stroke-width="2.4" fill="none"/></svg> GoECS</div>
+  <span id="host"></span>
+ </header>
+ <section>
+  <div class="heading"><h1 id="title">Network speed test</h1><span id="region"></span></div>
+  <div class="numbers">
+   <div><span id="down"></span><strong id="Download">—</strong>Mbps</div>
+   <div><span id="up"></span><strong id="Upload">—</strong>Mbps</div>
+   <div><span id="latency"></span><strong id="Ping">—</strong>ms</div>
+   <div><span id="variation"></span><strong id="Jitter">—</strong>ms</div>
+  </div>
+  <figure>
+   <svg viewBox="0 0 660 140" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+     <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#00a68c" stop-opacity=".22"/><stop offset="1" stop-color="#00a68c" stop-opacity="0"/></linearGradient>
+     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#426bd8" stop-opacity=".22"/><stop offset="1" stop-color="#426bd8" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path d="M0 7H660 M0 49H660 M0 91H660 M0 133H660" stroke="#dae4ea" stroke-dasharray="4 5"/>
+    <path id="area1" fill="url(#fade)"/><path id="area3" fill="url(#sky)"/>
+    <path id="curve1" stroke="#008877" stroke-width="2.6" fill="none"/><path id="curve3" stroke="#426bd8" stroke-width="2.6" fill="none"/>
+   </svg>
+   <figcaption id="scale"></figcaption>
+  </figure>
+  <progress id="progress" max="1" value="0"></progress>
+  <div class="actions">
+   <span id="status" role="status" aria-live="polite"></span>
+   <button id="run" disabled></button>
+  </div>
+ </section>
+ <footer><p id="privacy"></p><a href="https://github.com/librespeed/speedtest-go" rel="noreferrer" target="_blank">LibreSpeed ↗</a></footer>
+</main>
+</body>
+</html>

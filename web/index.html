@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/parameters.css">
 <link rel="stylesheet" href="/analysis.css">
+<link rel="stylesheet" href="/librespeed.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -44,6 +45,7 @@
   <button id=scheduleButton data-page="schedule" disabled><svg class=icon aria-hidden="true"><use href="#i-calendar"/></svg><span data-i18n="nav.schedule"></span></button>
   <button id=historyButton data-page="history" disabled><svg class=icon aria-hidden="true"><use href="#i-history"/></svg><span data-i18n="nav.history"></span></button>
   <button data-page="analysis" disabled><svg class=icon aria-hidden="true"><use href="#i-analysis"/></svg><span data-i18n="nav.analysis"></span></button>
+  <button data-page="librespeed" disabled><svg class=icon aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3zM12 15l5-6"/><circle cx="12" cy="15" r="1"/></svg><span data-i18n="nav.librespeed"></span></button>
   <button id=prefsButton data-page="settings" disabled><svg class=icon aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="nav.settings"></span></button>
   <button data-page="about" disabled><svg class=icon aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="nav.about"></span></button>
  </nav>
@@ -193,6 +195,63 @@
    <small data-i18n="analysis.outcomesHint"></small>
   </section>
  </div>
+</div>
+<div id=librespeedPage hidden>
+ <section class=lsPanel>
+  <div class=row>
+   <div class=cluster><h2>LibreSpeed</h2><span class="pill lsBadge" id=lsStatus></span></div>
+   <small id=lsOrigin></small>
+  </div>
+  <div class=lsFigures>
+   <div><small data-i18n="ls.remaining"></small><b id=lsTime>—</b></div>
+   <div><small data-i18n="ls.active"></small><b id=lsActive>—</b></div>
+   <div><small data-i18n="ls.used"></small><b id=lsUsed>—</b></div>
+   <div><small data-i18n="ls.today"></small><b id=lsToday>—</b></div>
+  </div>
+  <form id=lsOpen hidden>
+   <label><span data-i18n="ls.duration"></span>
+    <select id=lsDuration>
+     <option value=15>15 min</option><option value=30>30 min</option><option value=60>60 min</option>
+     <option value=-1 data-i18n="ls.custom"></option><option value=0 data-i18n="ls.always"></option>
+    </select>
+   </label>
+   <label id=lsCustom hidden><span data-i18n="ls.minutes"></span><input id=lsMinutes type=number min=1 max=1440 value=10 required disabled></label>
+   <label><span data-i18n="ls.quotaLabel"></span><input id=lsLimit type=number min=16 max=1048576 value=2048 required></label>
+   <label><span data-i18n="ls.clients"></span><select id=lsClients><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+   <button class=primary data-i18n="ls.start"></button>
+  </form>
+  <div id=lsControls class=cluster hidden>
+   <button class=primary id=lsCopy><svg class=icon aria-hidden=true><use href="#i-copy"/></svg> <span data-i18n="ls.copy"></span></button>
+   <a id=lsVisit target="_blank" rel="noreferrer" data-i18n="ls.visit"></a>
+   <button id=lsExtend data-i18n="ls.extend"></button>
+   <button class=danger id=lsClose data-i18n="ls.stop"></button>
+   <input id=lsLink readonly hidden>
+  </div>
+  <p id=lsGuard data-i18n="ls.guard"></p>
+  <div id=lsProblem class=danger role=alert></div>
+  <div id=lsFeedback role=status></div>
+ </section>
+ <section>
+  <div class=row>
+   <h2 data-i18n="ls.summary"></h2>
+   <div class="cluster lsFilters">
+    <select id=lsRange><option value=1 data-i18n="ls.day"></option><option value=7 data-i18n="ls.week" selected></option><option value=30 data-i18n="ls.month"></option><option value=0 data-i18n="ls.all"></option></select>
+    <select id=lsHours><option value=all data-i18n="ls.hours"></option><option value=peak data-i18n="ls.peak"></option><option value=off data-i18n="ls.offpeak"></option></select>
+    <select id=lsPlace></select><select id=lsCarrier></select>
+   </div>
+  </div>
+  <p data-i18n="ls.hint"></p>
+  <div id=lsGroups class=lsTable></div>
+  <div class=lsEmpty id=lsEmpty hidden data-i18n="ls.empty"></div>
+  <div id=lsChart hidden></div>
+ </section>
+ <section id=lsLog hidden>
+  <div class=row><h2 data-i18n="ls.records"></h2>
+   <div class=cluster><button id=lsPrev data-i18n="ls.prev"></button><small id=lsPage></small><button id=lsNext data-i18n="ls.next"></button></div>
+  </div>
+  <div id=lsRows class=lsTable></div>
+  <small data-i18n="ls.foot"></small>
+ </section>
 </div>
 <div id=formArea class=formPage hidden>
  <div class=pageHeading>
@@ -374,6 +433,12 @@
   <strong data-i18n="about.engine"></strong>
   <a href="https://github.com/oneclickvirt/ecs" target="_blank" rel="noopener noreferrer">https://github.com/oneclickvirt/ecs<svg class=icon aria-hidden="true"><use href="#i-external"/></svg></a>
  </div>
+ <div class=row><strong>LibreSpeed</strong>
+  <a href="https://github.com/librespeed/speedtest-go" target="_blank" rel="noopener noreferrer">librespeed/speedtest-go<svg class=icon aria-hidden="true"><use href="#i-external"/></svg></a>
+ </div>
+ <div class=row><strong>ip2region</strong>
+  <a href="https://github.com/lionsoul2014/ip2region" target="_blank" rel="noopener noreferrer">lionsoul2014/ip2region<svg class=icon aria-hidden="true"><use href="#i-external"/></svg></a>
+ </div>
 </section>
 <footer class=muted data-i18n="about.footer"></footer>
 </main>
@@ -474,6 +539,7 @@
 <script src="/parameters.js"></script>
 <script src="/forms.js"></script>
 <script src="/dashboard.js"></script>
+<script src="/librespeed.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

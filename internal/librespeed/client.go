@@ -1,0 +1,234 @@
+package librespeed
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/netip"
+	"time"
+)
+
+//go:embed public/*
+var clientAssets embed.FS
+
+func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
+	h := out.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		http.NotFound(out, r)
+		return
+	}
+	ip := peer.Addr().Unmap()
+	// A configured proxy must overwrite X-Real-IP with one address.
+	if w.cfg.proxy.IsValid() {
+		if ip != w.cfg.proxy {
+			http.NotFound(out, r)
+			return
+		}
+		real, err := netip.ParseAddr(r.Header.Get("X-Real-IP"))
+		if err != nil || real.Zone() != "" {
+			http.NotFound(out, r)
+			return
+		}
+		ip = real.Unmap()
+	}
+	route := r.Method + " " + r.URL.Path
+	switch route {
+	case "GET /test/":
+		http.ServeFileFS(out, r, clientAssets, "public/index.html")
+		return
+	case "GET /test/client.js", "GET /test/client.css":
+		http.ServeFileFS(out, r, clientAssets, "public/"+r.URL.Path[len("/test/"):])
+		return
+	case "POST /test/start":
+		w.start(out, r, ip)
+		return
+	}
+	c, err := r.Cookie("ls_session")
+	if err != nil {
+		http.NotFound(out, r)
+		return
+	}
+	w.mu.Lock()
+	w.expire(time.Now())
+	v := w.sessions[c.Value]
+	if w.window != w || v == nil || v.ip != ip {
+		w.mu.Unlock()
+		http.Error(out, "expired", 403)
+		return
+	}
+	switch route {
+	case "GET /test/speedtest.js", "GET /test/speedtest_worker.js":
+		w.mu.Unlock()
+		h.Set("Content-Type", "text/javascript; charset=utf-8")
+		out.Write(w.backend.scripts[r.URL.Path[len("/test/"):]])
+	case "POST /test/cancel":
+		delete(w.sessions, c.Value)
+		v.cancel()
+		w.mu.Unlock()
+		out.WriteHeader(204)
+	case "POST /test/finish":
+		w.mu.Unlock()
+		w.finish(out, r, v, c.Value)
+	case "GET /test/download", "GET /test/ping", "POST /test/upload":
+		if v.connections >= 10 {
+			w.mu.Unlock()
+			http.Error(out, "busy", 429)
+			return
+		}
+		v.connections++
+		w.mu.Unlock()
+		defer func() { w.mu.Lock(); v.connections--; w.mu.Unlock() }()
+		w.stream(out, r, v)
+	default:
+		w.mu.Unlock()
+		http.NotFound(out, r)
+	}
+}
+
+func (w *window) start(out http.ResponseWriter, r *http.Request, ip netip.Addr) {
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+w.secret)) != 1 {
+		http.NotFound(out, r)
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := time.Now()
+	w.expire(now)
+	if w.window != w {
+		http.Error(out, "expired", 410)
+		return
+	}
+	if w.busy || len(w.sessions) >= w.Clients {
+		http.Error(out, "busy", 409)
+		return
+	}
+	for _, s := range w.sessions {
+		if s.ip == ip {
+			http.Error(out, "busy", 409)
+			return
+		}
+	}
+	source := ip
+	if ip.Is6() {
+		source = netip.PrefixFrom(ip, 64).Masked().Addr()
+	}
+	times := w.starts[source]
+	if len(times) >= 6 || len(w.starts) >= 4096 && len(times) == 0 {
+		http.Error(out, "limited", 429)
+		return
+	}
+	w.starts[source] = append(times, now)
+	key := rand.Text()
+	ctx, cancel := context.WithTimeout(w.ctx, sessionTTL)
+	w.sessions[key] = &session{ctx: ctx, cancel: cancel, ip: ip, start: now}
+	http.SetCookie(out, &http.Cookie{Name: "ls_session", Value: key, Path: "/test/", HttpOnly: true, Secure: r.TLS != nil || w.cfg.proxy.IsValid(), MaxAge: int(sessionTTL.Seconds()), SameSite: http.SameSiteStrictMode})
+	out.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(out).Encode(lookup(w.cfg.regions, ip))
+}
+
+// The server accounts for bytes across all requests (including abandoned
+// tests), separately from the browser's measured goodput and progress.
+func (w *window) meter(r io.Reader, v *session, counter *int64) io.Reader {
+	return readerFunc(func(p []byte) (int, error) {
+		n, err := r.Read(p)
+		if n == 0 {
+			return n, err
+		}
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.window != w || v.ctx.Err() != nil {
+			return 0, context.Canceled
+		}
+		remaining := w.LimitMiB*mib - w.used
+		n = int(min(int64(n), remaining))
+		w.used += int64(n)
+		*counter += int64(n)
+		if int64(n) == remaining {
+			w.shutdown("quota")
+			return 0, context.Canceled
+		}
+		return n, err
+	})
+}
+
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+func (w *window) stream(out http.ResponseWriter, r *http.Request, v *session) {
+	ctx, cancel := context.WithCancel(r.Context())
+	stop := context.AfterFunc(v.ctx, cancel)
+	defer func() { stop(); cancel() }()
+	path := "empty"
+	var body io.Reader
+	if r.Method == http.MethodPost {
+		if r.ContentLength < 0 || r.ContentLength > 4*mib {
+			http.Error(out, "size", 413)
+			return
+		}
+		if r.ContentLength > 0 {
+			body = w.meter(http.MaxBytesReader(out, r.Body, 4*mib), v, &v.received)
+		}
+	} else if r.URL.Path == "/test/download" {
+		path = "garbage?ckSize=8"
+	}
+	res, err := w.backend.request(ctx, r.Method, path, body, max(r.ContentLength, 0))
+	if err != nil {
+		http.Error(out, "backend", 502)
+		return
+	}
+	defer res.Body.Close()
+	if path == "empty" {
+		if r.Method == http.MethodGet {
+			w.mu.Lock()
+			v.pings++
+			w.mu.Unlock()
+		}
+		out.WriteHeader(http.StatusOK)
+		return
+	}
+	out.Header().Set("Content-Type", "application/octet-stream")
+	io.Copy(out, w.meter(res.Body, v, &v.sent))
+}
+
+func (w *window) finish(out http.ResponseWriter, r *http.Request, v *session, id string) {
+	var m Metrics
+	if !decode(out, r, &m) {
+		return
+	}
+	region := lookup(w.cfg.regions, v.ip)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := time.Now()
+	w.expire(now)
+	if w.window != w || w.sessions[id] != v {
+		http.Error(out, "expired", 410)
+		return
+	}
+	delete(w.sessions, id)
+	v.cancel()
+	// Speeds come from the browser. Require both directions and actual ping
+	// traffic, reject implausible/partial results, accept at most once per run.
+	if now.Sub(v.start) < 4*time.Second || v.pings < 3 || v.received == 0 || v.sent == 0 ||
+		m.Download <= 0 || m.Upload <= 0 || m.Ping <= 0 || m.Ping > 60000 || m.Jitter < 0 || m.Jitter > 60000 ||
+		m.Download > max(2, 8*float64(v.sent)/1e6) || m.Upload > max(2, 8*float64(v.received)/1e6) {
+		http.Error(out, "invalid", 422)
+		return
+	}
+	s := Sample{At: now.UTC(), Region: region, Metrics: m, Received: v.received, Sent: v.sent, IPv6: v.ip.Is6()}
+	if err := w.history.append(s); err != nil {
+		http.Error(out, "history_error", 500)
+		return
+	}
+	out.WriteHeader(http.StatusNoContent)
+}

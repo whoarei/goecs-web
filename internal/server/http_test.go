@@ -21,9 +21,14 @@ func TestAPI(t *testing.T) {
 		{"/run", `{"Items":["ping","ping"]}`, 400},
 		{"/file?id=1&key=..&file=state.json", "", 404},
 		{"/state", "", 200},
+		{"/librespeed", "", 200},
+		{"/librespeed", `{"Action":"bad","Command":"unexpected"}`, 400},
 		{"/cleanup", `{"IDs":[],"Mode":"runs","Confirm":true}`, 400},
 	} {
 		r := httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
+		if tc.path == "/librespeed" && tc.body == "" {
+			r.Method = "GET"
+		}
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != 401 {
@@ -94,7 +99,7 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
-	for _, path := range []string{"/", "/i18next.min.js", "/i18n.js", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/calendar.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/bandwidth.js", "/analysis.js", "/analysis.css"} {
+	for _, path := range []string{"/", "/i18next.min.js", "/i18n.js", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/calendar.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/bandwidth.js", "/analysis.js", "/analysis.css", "/librespeed.js", "/librespeed.css"} {
 		req := httptest.NewRequest("GET", path, nil)
 		resp := httptest.NewRecorder()
 		s.ServeHTTP(resp, req)

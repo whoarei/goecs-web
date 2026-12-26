@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"goecs-web/internal/engine"
+	"goecs-web/internal/librespeed"
 	"goecs-web/internal/schedule"
 )
 
@@ -14,7 +15,8 @@ func newTestServer(t *testing.T) *server {
 	t.Chdir(t.TempDir())
 	t.Setenv("WEB_PASSWORD", "")
 	// Tests never invoke the real benchmark engine.
-	s := &server{ctx: t.Context(), enginePath: "/bin/false"}
+	s := &server{ctx: t.Context(), enginePath: "/bin/false", speedtest: librespeed.New(t.Context(), ".")}
+	t.Cleanup(s.speedtest.Close)
 	t.Cleanup(s.workers.Wait)
 	return s
 }

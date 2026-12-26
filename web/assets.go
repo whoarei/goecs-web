@@ -25,6 +25,10 @@ func ServeAsset(w http.ResponseWriter, r *http.Request) bool {
 		http.ServeFileFS(w, r, assets, "vendor"+r.URL.Path)
 	case "/i18n.js", "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/calendar.js", "/history.js", "/history-data.js", "/bandwidth.js", "/analysis.js":
 		http.ServeFileFS(w, r, assets, "js"+r.URL.Path)
+	case "/librespeed.js":
+		http.ServeFileFS(w, r, assets, "js/librespeed.js")
+	case "/librespeed.css":
+		http.ServeFileFS(w, r, assets, "css/librespeed.css")
 	case "/app.css", "/schedules.css", "/history.css", "/parameters.css", "/analysis.css":
 		http.ServeFileFS(w, r, assets, "css"+r.URL.Path)
 	default:

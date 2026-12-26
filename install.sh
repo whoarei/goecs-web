@@ -7,9 +7,12 @@ if [ ! -f goecs-web ]; then
  mv goecs-web.tmp goecs-web
 fi
 if [ ! -f goecs ]; then sh engine.sh; fi
+sh librespeed.sh
 install -d /opt/goecs-web
-for f in goecs goecs-web; do
- install -m755 "$f" "/opt/goecs-web/$f.new"
+for f in goecs goecs-web speedtest-backend ip2region_v4.xdb ip2region_v6.xdb; do
+ mode=755
+ case "$f" in *.xdb) mode=644;; esac
+ install -m"$mode" "$f" "/opt/goecs-web/$f.new"
  mv "/opt/goecs-web/$f.new" "/opt/goecs-web/$f"
 done
 if [ ! -f /etc/goecs-web.env ]; then

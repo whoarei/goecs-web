@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:#172b38;font:15px/1.55 system-ui,sans-serif}
+main{width:min(94%,820px);margin:clamp(20px,9vh,112px) auto}
+header,.brand,.actions,.heading,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:0 4px 20px;flex-wrap:wrap}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.6px;gap:10px}
+section{background:#fff;border:1px solid #dce6eb;border-radius:20px;padding:clamp(20px,4vw,40px);box-shadow:0 12px 48px #11385408}
+h1{margin:0;font-size:clamp(21px,3vw,28px);letter-spacing:-.5px}
+#host,#region,footer,#scale{color:#587083;font-size:13px;overflow-wrap:anywhere}
+#host{font-family:ui-monospace,monospace}
+#region{text-align:right}
+.numbers{margin-top:34px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px 10px;font-size:13px;color:#617687}
+.numbers span{font-size:15px;display:block;color:#374f5f}
+#down,#Download{color:#087968}#up,#Upload{color:#426bd8}
+strong{font-size:clamp(23px,4.1vw,36px);letter-spacing:-1px;line-height:1.5;color:#102635;font-weight:620;display:block;font-variant-numeric:tabular-nums}
+figure{margin:24px 0 0;position:relative}
+figure svg{width:100%;height:clamp(96px,18vh,165px);display:block}
+#scale{position:absolute;left:0;top:-16px;font-size:11px}
+progress{appearance:none;border:0;height:4px;width:100%;display:block;accent-color:#087968;background:#e8eff3;border-radius:8px;overflow:hidden}
+progress::-webkit-progress-bar{background:#e8eff3}progress::-webkit-progress-value{background:#008877}
+.actions{margin-top:26px;color:#456170}
+button{border:none;background:#087968;color:white;min-height:44px;padding:10px 28px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;flex:none}
+button:hover{background:#056758}button:disabled{opacity:.5;cursor:default}
+button.stop{background:#fcefec;color:#a13f23}
+footer{padding:4px;align-items:baseline}footer a{color:#087968;white-space:nowrap}
+@media(max-width:640px){.heading,footer{display:block}#region{text-align:left}.numbers{grid-template-columns:1fr 1fr;margin-top:20px}strong{font-size:27px}#status{font-size:13px}.actions{flex-wrap:wrap}button{flex:auto}.brand{font-size:18px}}

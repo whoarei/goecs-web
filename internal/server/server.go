@@ -8,11 +8,14 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"goecs-web/internal/librespeed"
 )
 
 type server struct {
 	ctx        context.Context
 	enginePath string
+	speedtest  *librespeed.Service
 	workers    sync.WaitGroup
 
 	// mu guards the state, the current run's cancellation and the last plan edit.
@@ -39,7 +42,8 @@ func Serve(ctx context.Context) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s := &server{ctx: ctx, enginePath: path}
+	s := &server{ctx: ctx, enginePath: path, speedtest: librespeed.New(ctx, ".")}
+	defer s.speedtest.Close()
 	if err := s.restore(); err != nil {
 		return err
 	}

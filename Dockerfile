@@ -11,6 +11,8 @@ WORKDIR /usr/local/bin
 COPY engine.sh .
 ARG TARGETARCH
 RUN sh engine.sh "$TARGETARCH"
+COPY librespeed.sh .
+RUN sh librespeed.sh "$TARGETARCH"
 COPY --from=build /web /usr/local/bin/goecs-web
 WORKDIR /data
 ENV WEB_ADDR=0.0.0.0:8787

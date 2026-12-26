@@ -1,6 +1,9 @@
 /data/
 /.env
 /goecs
+/speedtest-backend
+/ip2region_v*.xdb
+/librespeed.json.tmp
 /goecs-web
 /*.zip
 /*.log

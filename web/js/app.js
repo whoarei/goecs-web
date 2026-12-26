@@ -36,6 +36,8 @@ function syncPage(){
  $('dashboardPage').hidden=page!=='dashboard'
  $('historyPage').hidden=page!=='history'
  $('analysisPage').hidden=page!=='analysis'
+ $('librespeedPage').hidden=page!=='librespeed'
+ document.querySelector('footer').hidden=page==='librespeed'
  $('aboutPage').hidden=page!=='about'
  $('formArea').hidden=!formPages[page]
  const editing=page==='schedule'&&!!planDraft
@@ -193,6 +195,7 @@ function render(){
  $('policy').className=state.Settings.Upload?'pill warn':'muted'
  historyView.render()
  analysisView.render()
+ libreView.render()
  renderDashboard()
 }
 
@@ -215,6 +218,7 @@ async function start(){
  initSchedules()
  historyView.init()
  analysisView.init()
+ libreView.init()
  refresh()
  setInterval(refresh,2000)
 }
