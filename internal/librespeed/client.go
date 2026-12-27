@@ -2,13 +2,11 @@ package librespeed
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
 	"embed"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 )
 
@@ -42,6 +40,10 @@ func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 		ip = real.Unmap()
 	}
 	route := r.Method + " " + r.URL.Path
+	if r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/test/client/") {
+		w.downloadClient(out, r, strings.TrimPrefix(r.URL.Path, "/test/client/"))
+		return
+	}
 	switch route {
 	case "GET /test/":
 		http.ServeFileFS(out, r, clientAssets, "public/index.html")
@@ -49,7 +51,13 @@ func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	case "GET /test/client.js", "GET /test/client.css":
 		http.ServeFileFS(out, r, clientAssets, "public/"+r.URL.Path[len("/test/"):])
 		return
-	case "POST /test/start":
+	case "POST /test/enroll":
+		w.enroll(out, r)
+		return
+	case "POST /test/leave":
+		w.leave(out, r, ip)
+		return
+	case "POST /test/start", "POST /test/next":
 		w.start(out, r, ip)
 		return
 	}
@@ -72,8 +80,7 @@ func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "text/javascript; charset=utf-8")
 		out.Write(w.backend.scripts[r.URL.Path[len("/test/"):]])
 	case "POST /test/cancel":
-		delete(w.sessions, c.Value)
-		v.cancel()
+		w.release(c.Value, false, time.Now())
 		w.mu.Unlock()
 		out.WriteHeader(204)
 	case "POST /test/finish":
@@ -85,55 +92,20 @@ func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 			http.Error(out, "busy", 429)
 			return
 		}
+		until := w.transferDeadline(v, r.URL.Path, time.Now())
+		if !until.IsZero() && !time.Now().Before(until) {
+			w.mu.Unlock()
+			http.Error(out, "phase_ended", 410)
+			return
+		}
 		v.connections++
 		w.mu.Unlock()
 		defer func() { w.mu.Lock(); v.connections--; w.mu.Unlock() }()
-		w.stream(out, r, v)
+		w.stream(out, r, v, until)
 	default:
 		w.mu.Unlock()
 		http.NotFound(out, r)
 	}
-}
-
-func (w *window) start(out http.ResponseWriter, r *http.Request, ip netip.Addr) {
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+w.secret)) != 1 {
-		http.NotFound(out, r)
-		return
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	now := time.Now()
-	w.expire(now)
-	if w.window != w {
-		http.Error(out, "expired", 410)
-		return
-	}
-	if w.busy || len(w.sessions) >= w.Clients {
-		http.Error(out, "busy", 409)
-		return
-	}
-	for _, s := range w.sessions {
-		if s.ip == ip {
-			http.Error(out, "busy", 409)
-			return
-		}
-	}
-	source := ip
-	if ip.Is6() {
-		source = netip.PrefixFrom(ip, 64).Masked().Addr()
-	}
-	times := w.starts[source]
-	if len(times) >= 6 || len(w.starts) >= 4096 && len(times) == 0 {
-		http.Error(out, "limited", 429)
-		return
-	}
-	w.starts[source] = append(times, now)
-	key := rand.Text()
-	ctx, cancel := context.WithTimeout(w.ctx, sessionTTL)
-	w.sessions[key] = &session{ctx: ctx, cancel: cancel, ip: ip, start: now}
-	http.SetCookie(out, &http.Cookie{Name: "ls_session", Value: key, Path: "/test/", HttpOnly: true, Secure: r.TLS != nil || w.cfg.proxy.IsValid(), MaxAge: int(sessionTTL.Seconds()), SameSite: http.SameSiteStrictMode})
-	out.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(out).Encode(lookup(w.cfg.regions, ip))
 }
 
 // The server accounts for bytes across all requests (including abandoned
@@ -165,7 +137,34 @@ type readerFunc func([]byte) (int, error)
 
 func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 
-func (w *window) stream(out http.ResponseWriter, r *http.Request, v *session) {
+// Keep a single deadline per direction for enrolled clients. A second
+// request, another stream or a client that ignores its profile cannot
+// extend the grant. Allow the warm-up, timer tick and network drain.
+func (w *window) transferDeadline(v *session, path string, now time.Time) time.Time {
+	if v.owner == nil {
+		return time.Time{}
+	}
+	switch path {
+	case "/test/download":
+		if v.downloadUntil.IsZero() {
+			v.downloadUntil = now.Add(time.Duration(w.Plan.DownloadSeconds+3) * time.Second)
+		}
+		return v.downloadUntil
+	case "/test/upload":
+		if v.uploadUntil.IsZero() {
+			v.uploadUntil = now.Add(time.Duration(w.Plan.UploadSeconds+3) * time.Second)
+		}
+		return v.uploadUntil
+	}
+	return time.Time{}
+}
+
+func (w *window) stream(out http.ResponseWriter, r *http.Request, v *session, until time.Time) {
+	if !until.IsZero() {
+		phase, end := context.WithDeadline(r.Context(), until)
+		defer end()
+		r = r.WithContext(phase)
+	}
 	ctx, cancel := context.WithCancel(r.Context())
 	stop := context.AfterFunc(v.ctx, cancel)
 	defer func() { stop(); cancel() }()
@@ -215,8 +214,8 @@ func (w *window) finish(out http.ResponseWriter, r *http.Request, v *session, id
 		http.Error(out, "expired", 410)
 		return
 	}
-	delete(w.sessions, id)
-	v.cancel()
+	saved := false
+	defer func() { w.release(id, saved, now) }()
 	// Speeds come from the browser. Require both directions and actual ping
 	// traffic, reject implausible/partial results, accept at most once per run.
 	if now.Sub(v.start) < 4*time.Second || v.pings < 3 || v.received == 0 || v.sent == 0 ||
@@ -226,9 +225,23 @@ func (w *window) finish(out http.ResponseWriter, r *http.Request, v *session, id
 		return
 	}
 	s := Sample{At: now.UTC(), Region: region, Metrics: m, Received: v.received, Sent: v.sent, IPv6: v.ip.Is6()}
+	s.Platform, s.Algorithm = v.platform, v.algorithm
+	if v.algorithm != "" {
+		s.DownloadSeconds = w.Plan.DownloadSeconds
+		s.UploadSeconds = w.Plan.UploadSeconds
+	}
+	if a := v.owner; a != nil {
+		s.ClientID = a.ID
+		s.ClientName = a.Name
+		s.Attempt = a.Started
+	}
 	if err := w.history.append(s); err != nil {
 		http.Error(out, "history_error", 500)
 		return
 	}
+	if v.owner != nil {
+		v.owner.Last = &s
+	}
+	saved = true
 	out.WriteHeader(http.StatusNoContent)
 }

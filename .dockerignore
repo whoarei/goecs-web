@@ -1,5 +1,11 @@
 *
 !go.mod
+!go.sum
+!build-clients.sh
+!cmd/goecs-speedtest/*.go
+!cmd/goecs-speedtest/GO-LICENSE.txt
+!internal/librespeed/bundle/README.txt
+!internal/librespeed/bootstrap/*.txt
 !main.go
 !internal/**/*.go
 !internal/librespeed/public/*

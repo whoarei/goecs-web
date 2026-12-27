@@ -102,6 +102,7 @@ func TestTranslationReferences(t *testing.T) {
 	}
 	// Dynamic references use the engine's wire keys, not translated labels.
 	for group, keys := range map[string]string{
+		"ls":     "issued downloaded queued waiting running done partial stopped offline codeExpired invalidPlan invalidInterval invalidStart shortWindow invalidName deviceLimit unsupported",
 		"test":   "basic backtrace security email web tgdc",
 		"status": "ok running partial skipped waiting error timeout unavailable interrupted canceled",
 		"reason": "step_timeout invalid_report missing_result network_unavailable dns_unavailable dns_unreachable",

@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 test "$(id -u)" = 0 || { echo "Run as root"; exit 1; }
 if [ ! -f goecs-web ]; then
+ sh build-clients.sh
  CGO_ENABLED=0 go build -trimpath -o goecs-web.tmp .
  mv goecs-web.tmp goecs-web
 fi

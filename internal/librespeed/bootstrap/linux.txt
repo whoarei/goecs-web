@@ -1,0 +1,12 @@
+( set -eu; umask 077;
+d=$(mktemp -d); trap 'rm -f -- "$d/probe"; rmdir -- "$d"' EXIT;
+case "$(uname -m)" in
+x86_64|amd64) a=amd64; h='@AMD64@';;
+aarch64|arm64) a=arm64; h='@ARM64@';;
+*) echo 'Requires Linux amd64 or arm64' >&2; exit 1;; esac;
+command -v sha256sum >/dev/null;
+u='@ORIGIN@'; k='@CODE@';
+printf 'Authorization: Bearer %s\n' "$k" | curl -qfsS --max-time 120 --connect-timeout 15 -H @- "$u/test/client/linux-$a" -o "$d/probe";
+printf '%s  %s\n' "$h" "$d/probe" | sha256sum -c -;
+chmod 700 "$d/probe";
+printf '%s/test/#%s\n' "$u" "$k" | "$d/probe" --join )

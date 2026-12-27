@@ -1,9 +1,12 @@
 FROM golang:1.26-alpine AS build
 WORKDIR /src
-COPY go.mod main.go ./
+COPY go.mod go.sum ./
+RUN go mod download
+COPY main.go build-clients.sh ./
+COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 COPY web/ ./web/
-RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /web .
+RUN sh build-clients.sh && go test ./... && CGO_ENABLED=0 go build -trimpath -o /web .
 
 FROM alpine:3.23
 RUN apk add --no-cache ca-certificates curl bash unzip bind-tools iputils util-linux grep openssl

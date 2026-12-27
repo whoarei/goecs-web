@@ -6,15 +6,24 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"goecs-web/internal/speedtestproto"
 )
 
-type Metrics struct{ Download, Upload, Ping, Jitter float64 }
+type Metrics = speedtestproto.Metrics
 type Sample struct {
 	At time.Time
 	Region
 	Metrics
-	Received, Sent int64 // bytes at the server, excluding HTTP headers
-	IPv6           bool
+	Received, Sent  int64 // bytes at the server, excluding HTTP headers
+	IPv6            bool
+	ClientID        string `json:",omitempty"`
+	ClientName      string `json:",omitempty"`
+	Platform        string `json:",omitempty"`
+	Algorithm       string `json:",omitempty"`
+	Attempt         int    `json:",omitempty"`
+	DownloadSeconds int    `json:",omitempty"`
+	UploadSeconds   int    `json:",omitempty"`
 }
 
 const maxHistory = 5000
@@ -45,6 +54,25 @@ func (h *history) append(s Sample) error {
 	next := make([]Sample, min(maxHistory, len(h.samples)+1))
 	next[0] = s
 	copy(next[1:], h.samples)
+	return h.save(next)
+}
+
+func (h *history) rename(id, name string) error {
+	next := append([]Sample(nil), h.samples...)
+	changed := false
+	for i := range next {
+		if next[i].ClientID == id {
+			next[i].ClientName = name
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return h.save(next)
+}
+
+func (h *history) save(next []Sample) error {
 	b, err := json.Marshal(next)
 	if err != nil {
 		return err

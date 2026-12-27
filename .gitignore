@@ -5,6 +5,9 @@
 /ip2region_v*.xdb
 /librespeed.json.tmp
 /goecs-web
+/internal/librespeed/bundle/goecs-speedtest-*
+/goecs-speedtest
+/goecs-speedtest.exe
 /*.zip
 /*.log
 /*.json

@@ -205,21 +205,43 @@
   <div class=lsFigures>
    <div><small data-i18n="ls.remaining"></small><b id=lsTime>—</b></div>
    <div><small data-i18n="ls.active"></small><b id=lsActive>—</b></div>
+   <div><small data-i18n="ls.queued"></small><b id=lsQueued>—</b></div>
    <div><small data-i18n="ls.used"></small><b id=lsUsed>—</b></div>
    <div><small data-i18n="ls.today"></small><b id=lsToday>—</b></div>
   </div>
   <form id=lsOpen hidden>
+   <div class="lsGrid lsWindow">
    <label><span data-i18n="ls.duration"></span>
     <select id=lsDuration>
      <option value=15>15 min</option><option value=30>30 min</option><option value=60>60 min</option>
+     <option value=240>4 h</option><option value=480>8 h</option><option value=1440>24 h</option>
      <option value=-1 data-i18n="ls.custom"></option><option value=0 data-i18n="ls.always"></option>
     </select>
    </label>
    <label id=lsCustom hidden><span data-i18n="ls.minutes"></span><input id=lsMinutes type=number min=1 max=1440 value=10 required disabled></label>
    <label><span data-i18n="ls.quotaLabel"></span><input id=lsLimit type=number min=16 max=1048576 value=2048 required></label>
    <label><span data-i18n="ls.clients"></span><select id=lsClients><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-   <button class=primary data-i18n="ls.start"></button>
+   <label class=lsCheck><input type=checkbox id=lsAutoQueue checked><span data-i18n="ls.autoQueue"></span></label>
+   </div>
+   <div class=lsConfig>
+    <div class=row><h3 data-i18n="ls.plan"></h3><small data-i18n="ls.planScope"></small></div>
+    <div class=lsGrid>
+     <label><span data-i18n="ls.first"></span><select id=lsWhen><option value=now data-i18n="ls.now"></option><option value=at data-i18n="ls.at"></option></select></label>
+     <label id=lsStartField hidden><span data-i18n="ls.localTime"></span><input type=datetime-local id=lsStartAt disabled required></label>
+     <label><span data-i18n="ls.times"></span><input type=number id=lsCount value=1 min=1 max=1000 required></label>
+     <div class=lsInterval>
+      <label><span data-i18n="ls.interval"></span><input id=lsEvery type=number value=15 min=1 max=1440 required></label>
+      <select id=lsUnit><option value=60 data-i18n="ls.minutes"></option><option value=1 data-i18n="ls.seconds"></option></select>
+     </div>
+     <label><span data-i18n="ls.network"></span><select id=lsNetwork><option value=default data-i18n="ls.defaultRoute"></option><option value=custom data-i18n="ls.bind"></option></select></label>
+     <label id=lsBindField hidden><span data-i18n="ls.localSource"></span><input type=text id=lsBind placeholder="WLAN / eth0" maxlength=80 required disabled></label>
+     <label><span data-i18n="ls.downTime"></span><input id=lsDown type=number min=3 max=15 value=8 required></label>
+     <label><span data-i18n="ls.upTime"></span><input id=lsUp type=number min=3 max=15 value=8 required></label>
+    </div>
+    <div class=row><span id=lsEstimate aria-live=polite></span><button class=primary data-i18n="ls.start"></button></div>
+   </div>
   </form>
+  <div id=lsCurrent hidden></div>
   <div id=lsControls class=cluster hidden>
    <button class=primary id=lsCopy><svg class=icon aria-hidden=true><use href="#i-copy"/></svg> <span data-i18n="ls.copy"></span></button>
    <a id=lsVisit target="_blank" rel="noreferrer" data-i18n="ls.visit"></a>
@@ -227,9 +249,24 @@
    <button class=danger id=lsClose data-i18n="ls.stop"></button>
    <input id=lsLink readonly hidden>
   </div>
+  <div class=lsJoin id=lsJoin hidden>
+   <div class=row><h3 data-i18n="ls.command"></h3><small data-i18n="ls.inviteHint"></small></div>
+   <div class=cluster>
+    <label><span data-i18n="ls.nickname"></span><input id=lsName maxlength=48 autocomplete=off></label>
+    <button class=lsCmd id=lsWindows><svg class=icon aria-hidden=true><use href="#i-copy"/></svg> <span data-i18n="ls.winCopy"></span></button>
+    <button class=lsCmd id=lsLinux><svg class=icon aria-hidden=true><use href="#i-copy"/></svg> <span data-i18n="ls.linuxCopy"></span></button>
+   </div>
+   <small id=lsJoinHint data-i18n="ls.commandHint"></small>
+   <textarea id=lsManual rows=3 readonly hidden spellcheck=false></textarea>
+  </div>
   <p id=lsGuard data-i18n="ls.guard"></p>
   <div id=lsProblem class=danger role=alert></div>
   <div id=lsFeedback role=status></div>
+ </section>
+ <section id=lsRoster hidden>
+  <div class=row><h2 data-i18n="ls.devices"></h2><small data-i18n="ls.deviceHint"></small></div>
+  <div id=lsQueueLine></div>
+  <div id=lsDevices></div>
  </section>
  <section>
   <div class=row>
@@ -237,7 +274,7 @@
    <div class="cluster lsFilters">
     <select id=lsRange><option value=1 data-i18n="ls.day"></option><option value=7 data-i18n="ls.week" selected></option><option value=30 data-i18n="ls.month"></option><option value=0 data-i18n="ls.all"></option></select>
     <select id=lsHours><option value=all data-i18n="ls.hours"></option><option value=peak data-i18n="ls.peak"></option><option value=off data-i18n="ls.offpeak"></option></select>
-    <select id=lsPlace></select><select id=lsCarrier></select>
+    <select id=lsPlace></select><select id=lsCarrier></select><select id=lsFilter></select>
    </div>
   </div>
   <p data-i18n="ls.hint"></p>

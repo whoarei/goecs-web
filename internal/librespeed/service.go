@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"goecs-web/internal/speedtestproto"
 )
 
 const (
@@ -80,21 +83,24 @@ func settings() (config, string) {
 }
 
 type Service struct {
-	mu        sync.Mutex
-	ctx       context.Context
-	cfg       config
-	disabled  string
-	window    *window
-	busy      bool
-	history   history
-	stopped   string
-	lastBytes int64
+	mu              sync.Mutex
+	ctx             context.Context
+	cfg             config
+	disabled        string
+	window          *window
+	busy            bool
+	history         history
+	stopped         string
+	lastBytes       int64
+	historyRevision int
 }
 
 type Options struct {
-	Minutes  int // 0 keeps the same byte ceiling but removes the time limit.
-	LimitMiB int64
-	Clients  int
+	Minutes   int // 0 keeps the same byte ceiling but removes the time limit.
+	LimitMiB  int64
+	Clients   int
+	AutoQueue bool
+	Plan      speedtestproto.Plan
 }
 
 type window struct {
@@ -108,17 +114,24 @@ type window struct {
 	gateDone   chan struct{}
 	sessions   map[string]*session
 	starts     map[netip.Addr][]time.Time
+	agents     []*agent
+	queue      []*waiter
+	readyAt    time.Time
 	used       int64
 	done       chan struct{}
 }
 
 type session struct {
-	ip                 netip.Addr
-	start              time.Time
-	cancel             context.CancelFunc
-	ctx                context.Context
-	sent, received     int64
-	connections, pings int
+	downloadUntil, uploadUntil time.Time
+	ip                         netip.Addr
+	start                      time.Time
+	cancel                     context.CancelFunc
+	ctx                        context.Context
+	sent, received             int64
+	connections, pings         int
+	owner                      *agent
+	platform                   string
+	algorithm                  string
 }
 
 func New(ctx context.Context, dir string) *Service {
@@ -133,6 +146,7 @@ func New(ctx context.Context, dir string) *Service {
 
 type status struct {
 	Options
+	Algorithm                           string
 	Disabled, Stopped, Origin, ID, Link string
 	Open, Busy                          bool
 	Active                              int
@@ -140,12 +154,20 @@ type status struct {
 	Used                                int64
 	Updated                             string
 	Samples                             []Sample `json:",omitempty"`
+	Windows, Linux                      bool
+	Devices                             []device    `json:",omitempty"`
+	Queue                               []queueView `json:",omitempty"`
+	Command                             string      `json:",omitempty"`
+	Cooldown                            int
 }
 
 // Only the authenticated dashboard can obtain a link. The token is a URL
 // fragment so it never reaches an access log or a Referer header.
 func (s *Service) snapshot(since string) status {
 	st := status{Disabled: s.disabled, Origin: s.cfg.origin, Busy: s.busy, Stopped: s.stopped, Used: s.lastBytes}
+	st.Algorithm = speedtestproto.Algorithm
+	st.Linux = canBootstrap(s.cfg.origin, "linux")
+	st.Windows = canBootstrap(s.cfg.origin, "windows")
 	if w := s.window; w != nil {
 		st.Open = true
 		st.Options = w.Options
@@ -153,12 +175,16 @@ func (s *Service) snapshot(since string) status {
 		st.Link = s.cfg.origin + "/test/#" + w.secret
 		st.Active = len(w.sessions)
 		st.Used = w.used
+		w.describe(&st)
 		if !w.expires.IsZero() {
 			st.Remaining = max(0, int64(time.Until(w.expires).Seconds()+.999))
 		}
 	}
 	if len(s.history.samples) > 0 {
 		st.Updated = s.history.samples[0].At.Format(time.RFC3339Nano)
+		if s.historyRevision > 0 {
+			st.Updated += fmt.Sprintf("-%d", s.historyRevision)
+		}
 		if st.Updated != since {
 			st.Samples = s.history.samples
 		}
@@ -168,7 +194,8 @@ func (s *Service) snapshot(since string) status {
 
 func (s *Service) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	var action struct {
-		Action, ID string
+		Action, ID               string
+		DeviceID, Name, Platform string
 		Options
 	}
 	switch r.Method {
@@ -183,11 +210,21 @@ func (s *Service) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	s.expire(time.Now())
-	var problem string
+	var problem, cmd string
 	if r.Method == http.MethodPost {
-		problem = s.change(action.Action, action.ID, action.Options)
+		switch action.Action {
+		case "issue", "rename", "revoke":
+			if s.window == nil || action.ID != s.window.id {
+				problem = "changed"
+			} else {
+				cmd, problem = s.window.manage(action.Action, action.DeviceID, action.Name, action.Platform)
+			}
+		default:
+			problem = s.change(action.Action, action.ID, action.Options)
+		}
 	}
 	st := s.snapshot(r.URL.Query().Get("since"))
+	st.Command = cmd
 	s.mu.Unlock()
 	if problem != "" {
 		http.Error(out, problem, 409)
@@ -224,6 +261,9 @@ func (s *Service) change(action, id string, opt Options) string {
 		}
 		if opt.Clients < 1 || opt.Clients > 4 || opt.LimitMiB < 16 || opt.LimitMiB > 1024*1024 {
 			return "invalid"
+		}
+		if problem := preparePlan(&opt, time.Now()); problem != "" {
+			return problem
 		}
 		return s.open(opt)
 	case "close", "extend":
@@ -375,10 +415,10 @@ func (s *Service) expire(now time.Time) {
 	}
 	for id, v := range w.sessions {
 		if v.ctx.Err() != nil {
-			delete(w.sessions, id)
-			v.cancel()
+			w.release(id, false, now)
 		}
 	}
+	w.expireAgents(now)
 	for ip, times := range w.starts {
 		for len(times) > 0 && now.Sub(times[0]) >= 10*time.Minute {
 			times = times[1:]

@@ -9,9 +9,11 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"goecs-web/internal/speedtestproto"
 )
 
-type Region struct{ Country, Province, City, ISP string }
+type Region = speedtestproto.Region
 
 // Read only the matching prefix from ip2region XDB v3. Keep the two
 // databases off the Go heap. All offsets come from the pinned local file.
@@ -79,7 +81,7 @@ func lookup(dir string, ip netip.Addr) Region {
 				parts[i] = ""
 			}
 		}
-		return Region{parts[0], parts[1], parts[2], parts[3]}
+		return Region{Country: parts[0], Province: parts[1], City: parts[2], ISP: parts[3]}
 	}
 	return Region{}
 }

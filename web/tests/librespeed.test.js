@@ -8,6 +8,18 @@ const row=(hour,speed,ISP='A')=>({
 })
 const options={now,days:1,hours:'all',time:d=>d.toISOString()}
 
+test('filter clients by stable ID, even after a rename, without mixing legacy and web tests',()=>{
+ const old=row(19,5)
+ const web={...old,Platform:'web'}
+ const a={...old,Platform:'linux',ClientID:'device1',ClientName:'work'}
+ const b={...a,ClientID:'device2'}
+ const c={...a,ClientName:'home'}
+ const rows=[a,b,c,old,web]
+ assert.deepEqual(filter(rows,{...options,device:'device1'}),[a,c])
+ assert.deepEqual(filter(rows,{...options,device:'old'}),[old])
+ assert.deepEqual(filter(rows,{...options,device:'web'}),[web])
+})
+
 test('city/provider medians keep both directions and include unknowns',()=>{
  const rows=[row(19,30),row(20,5),row(20,60,'B'),row(21,20,'B'),row(22,15),row(22,15,'')]
  const stats=group(rows)

@@ -13,6 +13,7 @@ const libreStats=(()=>{
    if(settings.days&&Date.parse(s.At)<settings.now-settings.days*86400000)return false
    if(settings.place&&!places(s).includes(settings.place))return false
    if(settings.isp&&s.ISP!==settings.isp)return false
+   if(settings.device&&(s.ClientID||s.Platform||'old')!==settings.device)return false
    if(settings.hours==='all')return true
    const h=Number(settings.time(new Date(s.At)).slice(11,13))
    return (h>=19&&h<23)===(settings.hours==='peak')
@@ -53,6 +54,136 @@ const libreView=(()=>{
   out.textContent=id?strings(id):''
   if(id)feedback=setTimeout(()=>out.textContent='',5000)
  }
+ function duration(seconds){
+  if(!seconds)return '—'
+  const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=Math.floor(seconds%60)
+  return [h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ')
+ }
+ function planInput(){
+  const p={Count:Number($('lsCount').value),IntervalSeconds:Number($('lsEvery').value)*Number($('lsUnit').value),
+   DownloadSeconds:Number($('lsDown').value),UploadSeconds:Number($('lsUp').value),
+   Network:$('lsNetwork').value==='custom'?$('lsBind').value.trim():''}
+  if($('lsWhen').value==='at'&&$('lsStartAt').value)p.StartAt=new Date($('lsStartAt').value).toISOString()
+  return p
+ }
+ function preview(){
+  $('lsCustom').hidden=$('lsMinutes').disabled=$('lsDuration').value!=='-1'
+  $('lsStartField').hidden=$('lsStartAt').disabled=$('lsWhen').value!=='at'
+  $('lsBindField').hidden=$('lsBind').disabled=$('lsNetwork').value!=='custom'
+  $('lsEvery').disabled=$('lsUnit').disabled=Number($('lsCount').value)<=1
+  $('lsEvery').max=86400/Number($('lsUnit').value)
+  const p=planInput()
+  const time=Number($('lsDuration').value)
+  const limit=time<0?Number($('lsMinutes').value):time
+  const offset=p.StartAt?(Date.parse(p.StartAt)-Date.now())/1000:0
+  const total=(p.Count-1)*p.IntervalSeconds+p.DownloadSeconds+p.UploadSeconds+6
+  const interval=p.DownloadSeconds+p.UploadSeconds+9
+  let problem=''
+  if(p.Count>1&&(p.IntervalSeconds<interval||(p.Count>6&&p.IntervalSeconds<100)))problem='invalidInterval'
+  else if(offset < -60||offset>86400)problem='invalidStart'
+  else if(limit&&total+Math.max(0,offset)>limit*60)problem='shortWindow'
+  text('Estimate',problem?strings(problem):t('ls.estimate',{span:duration(total)}))
+  $('lsEstimate').classList.toggle('danger',!!problem)
+  return !problem
+ }
+ let manualID=''
+ function hideCommand(){
+  $('lsManual').value=''
+  $('lsManual').hidden=true
+  manualID=''
+ }
+ function identify(s){
+  if(s.ClientID)return (s.ClientName||s.Platform)+' · '+s.ClientID.slice(0,5)
+  return sourceName(s.Platform)
+ }
+ function sourceName(platform){
+  return ({windows:'Windows',linux:'Linux',web:strings('web'),cli:'CLI'})[platform]||strings('old')
+ }
+ function showDevices(s){
+  const devices=s.Devices||[],q=s.Queue||[]
+  $('lsRoster').hidden=!s.Open||(!devices.length&&!q.length)
+  text('Queued',s.Open?q.length:'—')
+  if(manualID&&!devices.some(a=>a.ID===manualID&&a.State==='issued'))hideCommand()
+  if(!s.Open)return
+  const p=s.Plan
+  const start=p.StartAt?new Date(p.StartAt).toLocaleString(ui.language):strings('now')
+  const parts=[start,t('ls.planCount',{num:p.Count}),p.Count>1?t('ls.every',{span:duration(p.IntervalSeconds)}):'',
+   '↓ '+p.DownloadSeconds+' s','↑ '+p.UploadSeconds+' s',p.Network||strings('defaultRoute'),s.AutoQueue?strings('queueOn'):strings('queueOff')]
+  text('Current',parts.filter(Boolean).join('   ·   '))
+  const line=q.map((v,i)=>(i+1)+'. '+(v.Name||sourceName(v.Platform)))
+  if(s.Cooldown)line.unshift(t('ls.cooldown',{num:s.Cooldown}))
+  text('QueueLine',line.join('    →    '))
+  $('lsQueueLine').hidden=!line.length
+  const fragments=devices.map(d=>{
+   const state=esc(strings(d.State==='expired'?'codeExpired':d.State))
+   const active=['issued','downloaded','waiting','running','queued'].includes(d.State)
+   const next=d.NextAt||d.RedeemBy
+   const date=next?'<small>'+esc(strings(d.RedeemBy?'redeem':'nextAt'))+' '+esc(displayClock.time(new Date(next)).slice(5))+'</small>':''
+   const cls=d.State==='running'?'pill':['stopped','partial','offline','expired'].includes(d.State)?'pill warn':'pill closed'
+   const r=d.Last
+   const info=r?'<span class="lsLatest">↓ '+r.Download.toFixed(2)+'   ↑ '+r.Upload.toFixed(2)+' Mbps</span><small>'+esc([...libreStats.places(r),r.ISP].filter(Boolean).join(' · '))+'</small>':'—'
+   const btn=(op,label,cls='link')=>'<button class="'+cls+'" type="button" data-id="'+esc(d.ID)+'" data-op="'+op+'">'+esc(strings(label))+'</button>'
+   return '<div class="lsDevice"><div><b>'+esc(d.Name)+'</b><small>'+esc(sourceName(d.Platform))+' · '+esc(d.ID.slice(0,5))+'</small></div>'+
+    '<div><span class="'+cls+'">'+state+'</span>'+date+'</div>'+
+    '<div><b>'+d.Completed+' / '+p.Count+'</b><small>'+esc(strings('completed'))+'</small></div><div>'+info+'</div>'+
+    '<div class="cluster">'+(r?btn('inspect','inspect'):'')+btn('rename','rename')+(active?btn('revoke','revoke','link danger'):'')+'</div></div>'
+  }).join('')
+  if($('lsDevices').dataset.render!==fragments){
+   $('lsDevices').innerHTML=fragments
+   $('lsDevices').dataset.render=fragments
+  }
+ }
+ function sourceOptions(){
+  const select=$('lsFilter'),prior=select.value
+  const labels=new Map()
+  for(const r of rows){
+   const key=r.ClientID||r.Platform||'old'
+   if(!labels.has(key))labels.set(key,identify(r))
+  }
+  select.replaceChildren(new Option(strings('allDevices'),''),...Array.from(labels,([id,name])=>new Option(name,id)))
+  if(labels.has(prior))select.value=prior
+ }
+ async function copyCommand(platform){
+  hideCommand()
+  const result=await load({Action:'issue',ID:status.ID,Name:$('lsName').value.trim(),Platform:platform})
+  if(!result)return
+  const command=result.Command
+  delete result.Command
+  $('lsName').value=''
+  try{
+   await navigator.clipboard.writeText(command)
+   message('cmdCopied')
+  }catch{
+   manualID=result.Devices.at(-1).ID
+   $('lsManual').value=command
+   $('lsManual').hidden=false
+   $('lsManual').select()
+   message('copyFallback')
+  }
+ }
+ function operate(e){
+  const b=e.target.closest('button[data-op]')
+  if(!b||!status?.Open)return
+  const d=status.Devices?.find(row=>row.ID===b.dataset.id)
+  if(!d)return
+  const op=b.dataset.op
+  if(op==='inspect'){
+   $('lsFilter').value=d.ID
+   $('lsRange').value='0'
+   $('lsPlace').value=$('lsCarrier').value=''
+   $('lsHours').value='all'
+   pageIndex=0;records()
+   $('lsFilter').scrollIntoView({block:'center',behavior:'smooth'})
+   return
+  }
+  let name=''
+  if(op==='rename'){
+   name=window.prompt(strings('rename'),d.Name)?.trim()
+   if(!name||name===d.Name)return
+  }
+  if(op==='revoke'&&!window.confirm(t('ls.confirmStop',{name:d.Name})))return
+  load({Action:op,ID:status.ID,DeviceID:d.ID,Name:name})
+ }
  function stateView(){
   const s=status
   if(!s)return
@@ -66,6 +197,12 @@ const libreView=(()=>{
   tick()
   $('lsOpen').hidden=on||!!s.Disabled
   $('lsControls').hidden=!on
+  $('lsCurrent').hidden=!on
+  $('lsJoin').hidden=!on
+  $('lsWindows').disabled=working||!s.Windows
+  $('lsLinux').disabled=working||!s.Linux
+  $('lsJoinHint').textContent=(!s.Windows&&!s.Linux)?strings('unsupported'):strings('commandHint')
+  showDevices(s)
   $('lsExtend').hidden=!s.Minutes
   if(on)$('lsVisit').href=s.Link
   else $('lsVisit').removeAttribute('href')
@@ -82,7 +219,8 @@ const libreView=(()=>{
   const labels=[...(groups?[]:['date']),'place','isp','down','up','ping','jitter',groups?'count':'traffic']
   const place=s=>libreStats.places(s).join(' · ')||strings('unknown')
   const body=data.map(s=>{
-   const date=groups?'':'<td>'+displayClock.time(new Date(s.At))+'<br><small>'+(s.IPv6?'IPv6':'IPv4')+'</small></td>'
+   const date=groups?'':'<td>'+displayClock.time(new Date(s.At))+'<br><small>'+esc(identify(s))+' · '+(s.IPv6?'IPv6':'IPv4')+'</small>'+
+    (s.Algorithm?'<br><small>'+esc(s.Algorithm)+' · ↓ '+s.DownloadSeconds+' s ↑ '+s.UploadSeconds+' s</small>':'')+'</td>'
    const label=id=>' data-label="'+esc(strings(id))+'"'
    return '<tr>'+date+'<td class="lsRegion">'+esc(place(s))+'</td><td class="lsISP">'+esc(s.ISP||strings('unknown'))+'</td>'+
     ['Download','Upload','Ping','Jitter'].map((k,i)=>'<td class="ls'+k+'"'+label(['down','up','ping','jitter'][i])+'>'+s[k].toFixed(2)+'</td>').join('')+
@@ -110,7 +248,7 @@ const libreView=(()=>{
   const today=displayClock.time(new Date()).slice(0,10)
   text('Today',rows.filter(s=>displayClock.time(new Date(s.At)).startsWith(today)).length)
   const data=libreStats.filter(rows,{now:Date.now(),days:Number($('lsRange').value),hours:$('lsHours').value,
-   place:$('lsPlace').value,isp:$('lsCarrier').value,time:displayClock.time})
+   place:$('lsPlace').value,isp:$('lsCarrier').value,device:$('lsFilter').value,time:displayClock.time})
   $('lsGroups').innerHTML=data.length?table(libreStats.group(data),true):''
   $('lsEmpty').hidden=data.length!==0
   $('lsLog').hidden=data.length===0
@@ -123,9 +261,10 @@ const libreView=(()=>{
   $('lsRows').innerHTML=table(data.slice(pageIndex*15,pageIndex*15+15),false)
  }
  function details(){
+  sourceOptions()
   options('Place',rows.flatMap(libreStats.places),'places')
   options('Carrier',rows.map(s=>s.ISP),'carriers')
-  for(const [id,key] of Object.entries({Range:'range',Hours:'hours',Place:'places',Carrier:'carriers',Link:'copy'})){
+  for(const [id,key] of Object.entries({Range:'range',Hours:'hours',Place:'places',Carrier:'carriers',Link:'copy',Unit:'interval',Manual:'copyFallback',Filter:'allDevices'})){
    $('ls'+id).setAttribute('aria-label',strings(key))
   }
   records()
@@ -149,35 +288,45 @@ const libreView=(()=>{
    stateView()
    const key=s.Updated+'@'+Math.floor(Date.now()/60000)
    if(key!==stampKey){stampKey=key;details()}
+   return s
   }catch(e){
    if(n===ticket){
     const code=e.message.trim()
     const problems=t('ls',{returnObjects:true})
     message(Object.hasOwn(problems,code)?code:'request',true)
-    if(!body){text('Status',strings('unavailable'));$('lsControls').hidden=true;$('lsOpen').hidden=true}
+    if(!body){text('Status',strings('unavailable'));$('lsControls').hidden=true;$('lsOpen').hidden=true;$('lsJoin').hidden=true;hideCommand()}
    }
   }finally{
    if(n===ticket)fetching=false
    if(body){
     working=false
     for(const b of $('librespeedPage').querySelectorAll('.lsPanel button'))b.disabled=false
+    $('lsWindows').disabled=!status?.Windows
+    $('lsLinux').disabled=!status?.Linux
    }
   }
  }
  function render(){
   const first=!visible
   visible=page==='librespeed'
-  if(!visible)return
+  if(!visible){hideCommand();return}
+  preview()
   stateView()
   details()
   if(first)load()
  }
  function init(){
-  $('lsDuration').onchange=()=>{$('lsCustom').hidden=$('lsMinutes').disabled=$('lsDuration').value!=='-1'}
+  $('lsOpen').oninput=preview
+  $('lsOpen').onchange=preview
+  $('lsWindows').onclick=()=>copyCommand('windows')
+  $('lsLinux').onclick=()=>copyCommand('linux')
+  $('lsDevices').onclick=operate
   $('lsOpen').onsubmit=e=>{
    e.preventDefault()
    const minutes=Number($('lsDuration').value)
-   load({Action:'open',Minutes:minutes<0?Number($('lsMinutes').value):minutes,LimitMiB:Number($('lsLimit').value),Clients:Number($('lsClients').value)})
+   if(!preview())return
+   load({Action:'open',Minutes:minutes<0?Number($('lsMinutes').value):minutes,LimitMiB:Number($('lsLimit').value),Clients:Number($('lsClients').value),
+    AutoQueue:$('lsAutoQueue').checked,Plan:planInput()})
   }
   $('lsExtend').onclick=()=>load({Action:'extend',ID:status.ID,Minutes:15})
   $('lsClose').onclick=()=>load({Action:'close',ID:status.ID})
@@ -185,7 +334,7 @@ const libreView=(()=>{
    try{await navigator.clipboard.writeText(status.Link);message('copied')}
    catch{$('lsLink').hidden=false;$('lsLink').select();message('manualCopy')}
   }
-  for(const id of ['Range','Hours','Place','Carrier'])$('ls'+id).onchange=()=>{pageIndex=0;records()}
+  for(const id of ['Range','Hours','Place','Carrier','Filter'])$('ls'+id).onchange=()=>{pageIndex=0;records()}
   $('lsPrev').onclick=()=>{pageIndex--;records()}
   $('lsNext').onclick=()=>{pageIndex++;records()}
   setInterval(()=>{if(visible&&!document.hidden)load()},2500)

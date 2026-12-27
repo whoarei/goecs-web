@@ -22,6 +22,14 @@ info(token?8:16)
 button.textContent=msg[5]
 button.disabled=!token
 let active=null
+let queued='',stopWaiting=false
+const queueMessage={
+ en:n=>'Waiting for a test slot · '+n+' ahead',
+ zh:n=>'正在排队，前方 '+n+' 人',
+ tw:n=>'正在排隊，前方 '+n+' 人',
+ ja:n=>'順番待ち · 前に '+n+' 人',
+ ko:n=>'측정 대기 중 · 앞에 '+n+'명'
+}
 const metrics=['Download','Upload','Ping','Jitter']
 function reset(){
  for(const id of metrics)el(id).textContent='—'
@@ -43,15 +51,37 @@ function trace(lines){
 function post(path,body,headers){
  return fetch(path,{method:'POST',headers,body,signal:AbortSignal.timeout(10000)})
 }
+function leaveQueue(){
+ const key=queued
+ queued=''
+ if(key)fetch('leave',{method:'POST',keepalive:true,headers:{Authorization:'Bearer '+key}}).catch(()=>{})
+}
 async function test(){
  button.disabled=true
+ stopWaiting=false
  reset()
  info(9)
  let started=false
  try{
-  const res=await post('start',null,{Authorization:'Bearer '+token})
+  let res=await post('start',null,{Authorization:'Bearer '+token,'X-Goecs-Test':'web'})
+  while(res.status===202){
+   const wait=await res.json()
+   if(!wait.Ticket)throw Error()
+   queued=wait.Ticket
+   if(stopWaiting){info(15);return}
+   el('status').textContent=(queueMessage[lang]||queueMessage.en)(Math.max(0,wait.Position-1))
+   button.disabled=false
+   button.textContent=msg[6]
+   button.classList.add('stop')
+   await new Promise(resolve=>setTimeout(resolve,wait.WaitMS))
+   if(stopWaiting){info(15);return}
+   res=await post('next',null,{Authorization:'Bearer '+queued})
+  }
   if(!res.ok){info(res.status===409?17:res.status===429?18:16);return}
+  queued=''
+  button.disabled=true
   started=true
+  if(stopWaiting){info(15);return}
   const geo=await res.json()
   el('region').textContent=[...new Set([geo.Country,geo.Province,geo.City,geo.ISP].filter(Boolean))].join(' · ')
   if(!window.Speedtest)await new Promise((resolve,reject)=>{
@@ -60,10 +90,9 @@ async function test(){
   })
   const engine=new Speedtest()
   active=engine
-  const config={test_order:'P_D_U',url_dl:'download',url_ul:'upload',url_ping:'ping',telemetry_level:0,
-   time_dl_max:8,time_ul_max:8,time_dlGraceTime:1.2,time_ulGraceTime:1.5,count_ping:8,
-   xhr_dlMultistream:3,xhr_ulMultistream:2,xhr_ul_blob_megabytes:2,garbagePhp_chunkSize:8,xhr_ignoreErrors:0,
-   overheadCompensationFactor:1}
+  if(!geo.Profile)throw Error()
+  const config={...geo.Profile,test_order:'P_D_U',url_dl:'download',url_ul:'upload',url_ping:'ping',
+   telemetry_level:0,xhr_ignoreErrors:0}
   for(const [name,value] of Object.entries(config))engine.setParameter(name,value)
   let result
   const lines={1:[],3:[]}
@@ -101,6 +130,7 @@ async function test(){
   el('progress').value=1
   info(14)
  }catch{info(19)}finally{
+  leaveQueue()
   if(active){
    clearInterval(active.updater)
    clearTimeout(active.deadline)
@@ -113,5 +143,13 @@ async function test(){
   button.textContent=msg[7]
  }
 }
-button.onclick=()=>active?active.abort():test()
-window.addEventListener('pagehide',()=>{if(active)navigator.sendBeacon('cancel')})
+button.onclick=()=>{
+ if(queued){stopWaiting=true;button.disabled=true;leaveQueue();return}
+ if(active){active.abort();return}
+ test()
+}
+window.addEventListener('pagehide',()=>{
+ stopWaiting=true
+ leaveQueue()
+ if(active)navigator.sendBeacon('cancel')
+})

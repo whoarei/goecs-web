@@ -1,11 +1,36 @@
 #librespeedPage .lsBadge:before{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;margin-right:7px;background:currentColor}
 .lsBadge.closed{color:#536573;background:#edf2f6}
 #lsOrigin{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
-.lsFigures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0;padding:15px 0;border-block:1px solid var(--rule)}
+.lsFigures{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr 1fr;gap:14px;margin:18px 0;padding:15px 0;border-block:1px solid var(--rule)}
 .lsFigures b{display:block;font-size:18px;font-variant-numeric:tabular-nums;font-weight:600}
 #lsUsed{font-size:16px;line-height:1.8}
-#lsOpen{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
-#lsOpen label{display:grid;gap:4px;color:var(--muted);font-size:13px}
+#lsOpen label,.lsJoin label{display:grid;gap:4px;color:var(--muted);font-size:13px;min-width:0}
+.lsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;align-items:end}
+.lsConfig .lsGrid{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.lsPanel h3{font-size:15px;margin:0}
+.lsConfig,.lsJoin{border-top:1px solid var(--rule);padding-top:16px;margin-top:18px}
+.lsInterval{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end}
+#lsOpen .lsCheck{display:flex;align-items:center;height:40px;gap:8px;color:var(--ink);font-weight:550;font-size:14px}
+#lsOpen .lsCheck input{height:17px;width:17px;margin:0}
+#lsOpen .lsGrid input:not([type=checkbox]),#lsOpen select{width:100%;min-width:0}
+#lsOpen select:disabled,#lsOpen input:disabled{background:#f3f6f8;color:#738592}
+#lsCurrent{color:var(--teal);font-variant-numeric:tabular-nums;font-size:14px;margin-bottom:14px}
+#lsEstimate{font-size:13px}
+#lsEstimate:not(.danger){color:var(--muted)}
+.lsJoin .cluster{align-items:end;margin:10px 0 5px}
+.lsJoin label{min-width:155px;flex:1}
+#lsName{font-size:14px;color:var(--ink);width:100%}
+.lsCmd{border-color:#acd6cc;color:var(--teal);background:#f0faf7}
+#lsManual{display:block;width:100%;resize:vertical;font:12px/1.5 monospace;border:1px solid var(--rule);border-radius:9px;padding:10px;margin-top:10px}
+#lsQueueLine{background:#f0faf7;color:var(--teal);border-radius:8px;padding:10px 14px;margin-top:14px;overflow-wrap:anywhere}
+.lsDevice{display:grid;grid-template-columns:1.2fr 1fr .7fr 1.4fr auto;align-items:center;gap:10px;padding:14px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#lsDevices:not(:empty){margin-top:14px}
+.lsDevice:last-child{padding-bottom:0}
+.lsDevice small{display:block}
+.lsDevice .cluster{gap:0}
+.lsLatest{font-weight:550;color:var(--teal)}
+#lsFilter{max-width:185px}
+#lsRows td:first-child small{display:inline-block;overflow-wrap:anywhere;white-space:normal;max-width:220px}
 #lsOpen input,#lsOpen select,.lsFilters select{height:40px;color:var(--ink);font-size:14px;max-width:100%}
 #lsOpen select,.lsFilters select{padding:6px 9px}
 #lsOpen button,#lsClose{margin-left:auto}
@@ -26,9 +51,23 @@
 #lsChart{margin-top:20px}
 #lsChart svg{display:block;width:100%;height:125px;overflow:visible}
 #lsLog button{font-size:13px;padding:5px 10px}
-@media(max-width:1080px){.lsFigures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1150px){
+ .lsFigures{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .lsDevice{grid-template-columns:1fr 1fr .7fr 1.3fr}
+ .lsDevice .cluster{grid-column:1/-1;justify-content:end}
+}
 @media(max-width:600px){
- #lsOpen{display:grid;grid-template-columns:1fr 1fr}
+ .lsGrid,.lsConfig .lsGrid,.lsDevice{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .lsFigures{grid-template-columns:1fr 1fr}
+ .lsFigures>div:nth-child(4){order:5;grid-column:1/-1}
+ #lsStartField,#lsBindField,.lsJoin label{grid-column:1/-1;flex-basis:100%}
+ .lsJoin button{font-size:13px;flex:1;padding:8px}
+ .lsInterval{gap:3px}
+ #lsOpen .lsInterval select{padding:4px}
+ #lsFilter{grid-column:1/-1;max-width:100%}
+ #lsRows td:first-child small{margin-left:0;display:block}
+ .lsDevice .cluster{justify-content:start}
+ .lsDevice button{padding:4px 7px}
  #lsOpen input,#lsOpen select{width:100%;min-width:0}
  #lsOpen button,#lsClose{width:100%}
  .lsFilters{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
