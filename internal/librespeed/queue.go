@@ -59,6 +59,15 @@ func (w *window) start(out http.ResponseWriter, r *http.Request, ip netip.Addr) 
 	} else if a := w.byKey(key); a != nil {
 		owner = a
 		if a.State == "running" {
+			// Lost admission response. Re-issue only the original, unused
+			// session to the same plan, round and source, without extending it.
+			for id, v := range w.sessions {
+				if v.owner == a && v.ip == ip && v.pings == 0 && v.connections == 0 && v.sent == 0 && v.received == 0 &&
+					matches(v.claim, r.Header.Get("X-Goecs-Claim")) {
+					w.grant(out, r, id, v)
+					return
+				}
+			}
 			http.Error(out, "active", 409)
 			return
 		}
@@ -158,14 +167,24 @@ func (w *window) start(out http.ResponseWriter, r *http.Request, ip netip.Addr) 
 		v.algorithm = speedtestproto.Algorithm
 	}
 	w.sessions[id] = v
-	params := speedtestproto.Settings(w.Plan.DownloadSeconds, w.Plan.UploadSeconds)
-	answer := speedtestproto.Reply{Region: lookup(w.cfg.regions, ip), State: "running", Profile: &params, Algorithm: v.algorithm}
 	if owner != nil {
+		if claim := r.Header.Get("X-Goecs-Claim"); len(claim) >= 16 && len(claim) <= 128 {
+			v.claim = claim
+		}
 		owner.Started++
 		owner.State = "running"
 		owner.NextAt = nil
-		answer.Attempt = owner.Started
 	}
-	http.SetCookie(out, &http.Cookie{Name: "ls_session", Value: id, Path: "/test/", HttpOnly: true, Secure: r.TLS != nil || w.cfg.proxy.IsValid(), MaxAge: int(sessionTTL.Seconds()), SameSite: http.SameSiteStrictMode})
+	w.grant(out, r, id, v)
+}
+
+func (w *window) grant(out http.ResponseWriter, r *http.Request, id string, v *session) {
+	params := speedtestproto.Settings(w.Plan.DownloadSeconds, w.Plan.UploadSeconds)
+	answer := speedtestproto.Reply{Region: lookup(w.cfg.regions, v.ip), State: "running", Profile: &params, Algorithm: v.algorithm}
+	if v.owner != nil {
+		answer.Attempt = v.owner.Started
+	}
+	left := max(1, int(time.Until(v.start.Add(sessionTTL)).Seconds()+.999))
+	http.SetCookie(out, &http.Cookie{Name: "ls_session", Value: id, Path: "/test/", HttpOnly: true, Secure: r.TLS != nil || w.cfg.proxy.IsValid(), MaxAge: left, SameSite: http.SameSiteStrictMode})
 	sendJSON(out, 200, answer)
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -70,5 +71,61 @@ func TestStopOnRevokedLinkAndInterrupt(t *testing.T) {
 	stop()
 	if schedule(ctx, time.Now().Add(time.Hour), time.Hour, 3, true, run) != 130 || calls != 1 {
 		t.Fatal("ignored cancellation")
+	}
+}
+
+func TestTransientPollAndFinish(t *testing.T) {
+	key, claim := rand.Text(), rand.Text()
+	var next, finish atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Goecs-Claim") != claim {
+			t.Error("missing stable request ID")
+		}
+		switch r.URL.Path {
+		case "/test/next":
+			switch next.Add(1) {
+			case 1:
+				w.WriteHeader(503)
+				return
+			case 3:
+				w.WriteHeader(401)
+				return
+			}
+			io.WriteString(w, `{"State":"waiting","WaitMS":5000}`)
+		case "/test/finish":
+			b, err := io.ReadAll(r.Body)
+			if err != nil || !strings.Contains(string(b), `"Download":123`) {
+				t.Error("lost result body on retry")
+			}
+			if finish.Add(1) == 1 {
+				w.WriteHeader(502)
+				return
+			}
+			w.WriteHeader(204)
+		default:
+			t.Error("unexpected operation")
+			w.WriteHeader(401)
+		}
+	}))
+	defer srv.Close()
+	u, _, _ := parseInvite(srv.URL + "/test/#" + key)
+	probe, err := newTester(u, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer probe.client.CloseIdleConnections()
+	probe.claim = claim
+	var r struct{ State string }
+	if err := probe.control(t.Context(), "next", key, &r); err != nil || r.State != "waiting" {
+		t.Fatal(err, r.State)
+	}
+	if err := probe.control(t.Context(), "finish", "", metrics{Download: 123}); err != nil {
+		t.Fatal(err)
+	}
+	if err := probe.control(t.Context(), "next", key, &r); err == nil {
+		t.Fatal("failed to reject invalid authorization")
+	}
+	if next.Load() != 3 || finish.Load() != 2 {
+		t.Fatal("unexpected retry count")
 	}
 }

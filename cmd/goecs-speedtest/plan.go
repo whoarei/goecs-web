@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,17 +16,33 @@ import (
 	"goecs-web/internal/speedtestproto"
 )
 
+// Only the managed poll and result confirmation are idempotent. Never
+// repeat registration, latency probes, bulk traffic or rejected credentials.
 func (t *tester) control(ctx context.Context, op, key string, dst any) error {
-	req, stop := context.WithTimeout(ctx, 15*time.Second)
-	defer stop()
-	var b bytes.Buffer
-	if err := t.call(req, op, key, nil, 0, &b); err != nil {
-		return err
+	var data []byte
+	if op == "finish" {
+		data, _ = json.Marshal(dst)
 	}
-	if json.Unmarshal(b.Bytes(), dst) != nil {
-		return errors.New("服务器响应无效")
+	for retry := 0; ; retry++ {
+		var b bytes.Buffer
+		req, stop := context.WithTimeout(ctx, 10*time.Second)
+		err := t.call(req, op, key, bytes.NewReader(data), int64(len(data)), &b)
+		stop()
+		if err == nil {
+			if op != "finish" && json.Unmarshal(b.Bytes(), dst) != nil {
+				return errors.New("服务器响应无效")
+			}
+			return nil
+		}
+		if t.claim == "" || (op != "next" && op != "finish") || retry >= 2 || !errors.Is(err, transportFailure) {
+			return err
+		}
+		t.client.CloseIdleConnections()
+		t.message("连接中断，正在重新确认本轮状态…")
+		if err := sleep(ctx, time.Duration(retry+1)*time.Second); err != nil {
+			return err
+		}
 	}
-	return nil
 }
 
 func (t *tester) abandon(op, key string) {
@@ -151,6 +168,7 @@ func executePlan(ctx context.Context, u *url.URL, code string, jsonMode bool) er
 	defer t.client.CloseIdleConnections()
 	failures := 0
 	for n := 1; n <= p.Count; n++ {
+		t.claim = rand.Text()
 		grant, err := t.acquire(ctx, e.Key, false, 0)
 		if err != nil {
 			return err
@@ -207,8 +225,7 @@ func (t *tester) perform(parent context.Context, g speedtestproto.Reply) (r repo
 		return
 	}
 	t.message(fmt.Sprintf("上传 %.2f Mbps。正在保存…", r.Upload))
-	data, _ := json.Marshal(r.metrics)
-	err = t.call(ctx, "finish", "", bytes.NewReader(data), int64(len(data)), io.Discard)
+	err = t.control(ctx, "finish", "", r.metrics)
 	r.Saved = err == nil
 	return
 }

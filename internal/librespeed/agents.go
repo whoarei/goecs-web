@@ -35,6 +35,15 @@ type device struct {
 type agent struct {
 	device
 	code, key string
+	receipt   *receipt
+}
+
+// Kept only in memory to acknowledge a lost response, never to resume a transfer.
+type receipt struct {
+	session, claim string
+	ip             netip.Addr
+	until          time.Time
+	metrics        Metrics
 }
 type waiter struct {
 	owner            *agent
@@ -216,6 +225,7 @@ func (w *window) stopAgent(a *agent, reason string) {
 		}
 	}
 	a.key, a.code, a.State, a.NextAt, a.RedeemBy = "", "", reason, nil, nil
+	a.receipt = nil
 }
 
 // Caller holds mu. Slots are charged at admission even if a test is
@@ -263,6 +273,9 @@ func (w *window) expireAgents(now time.Time) {
 		}
 	}
 	for _, a := range w.agents {
+		if a.receipt != nil && !now.Before(a.receipt.until) {
+			a.receipt = nil
+		}
 		if a.RedeemBy != nil && !now.Before(*a.RedeemBy) {
 			w.stopAgent(a, "expired")
 		}

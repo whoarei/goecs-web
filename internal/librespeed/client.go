@@ -69,6 +69,24 @@ func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	w.mu.Lock()
 	w.expire(time.Now())
 	v := w.sessions[c.Value]
+	if w.window == w && v == nil && route == "POST /test/finish" {
+		for _, a := range w.agents {
+			ack := a.receipt
+			if ack != nil && ack.ip == ip && matches(ack.session, c.Value) && matches(ack.claim, r.Header.Get("X-Goecs-Claim")) {
+				w.mu.Unlock()
+				var m Metrics
+				if !decode(out, r, &m) {
+					return
+				}
+				if m != ack.metrics {
+					http.Error(out, "conflict", 409)
+					return
+				}
+				out.WriteHeader(http.StatusNoContent)
+				return
+			}
+		}
+	}
 	if w.window != w || v == nil || v.ip != ip {
 		w.mu.Unlock()
 		http.Error(out, "expired", 403)
@@ -241,6 +259,9 @@ func (w *window) finish(out http.ResponseWriter, r *http.Request, v *session, id
 	}
 	if v.owner != nil {
 		v.owner.Last = &s
+		if v.claim != "" {
+			v.owner.receipt = &receipt{session: id, claim: v.claim, ip: v.ip, until: now.Add(45 * time.Second), metrics: m}
+		}
 	}
 	saved = true
 	out.WriteHeader(http.StatusNoContent)

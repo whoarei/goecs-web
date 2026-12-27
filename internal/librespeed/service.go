@@ -122,6 +122,7 @@ type window struct {
 }
 
 type session struct {
+	claim                      string
 	downloadUntil, uploadUntil time.Time
 	ip                         netip.Addr
 	start                      time.Time

@@ -300,3 +300,49 @@ func TestPendingQueueStopsAtWindowExpiry(t *testing.T) {
 		t.Fatal("left a queued window active")
 	}
 }
+
+func TestLostAdmissionAndFinishResponses(t *testing.T) {
+	w := queuedWindow(t)
+	a := register(t, w)
+	claim := rand.Text()
+	const data = `{"Download":36,"Upload":4,"Ping":122,"Jitter":3.5}`
+	send := func(op, nonce, body string, cookie *http.Cookie, code int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("POST", "/test/"+op, strings.NewReader(body))
+		r.RemoteAddr = testIP
+		r.Header.Set("X-Goecs-Claim", nonce)
+		if op == "next" {
+			r.Header.Set("Authorization", "Bearer "+a.key)
+		}
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		out := httptest.NewRecorder()
+		w.ServeHTTP(out, r)
+		if out.Code != code {
+			t.Fatalf("%s: HTTP %d, expected %d", op, out.Code, code)
+		}
+		return out
+	}
+	first := send("next", claim, "", nil, 200).Result().Cookies()[0]
+	retry := send("next", claim, "", nil, 200).Result().Cookies()[0]
+	if first.Value != retry.Value || a.Started != 1 || len(w.sessions) != 1 {
+		t.Fatal("double grant")
+	}
+	send("next", rand.Text(), "", nil, 409)
+	live := w.sessions[first.Value]
+	live.pings = 8
+	live.sent = 8 * mib
+	live.received = 2 * mib
+	live.start = time.Now().Add(-10 * time.Second)
+	send("next", claim, "", nil, 409)
+	send("finish", claim, data, first, 204)
+	send("finish", claim, data, first, 204)
+	send("finish", rand.Text(), data, first, 403)
+	send("finish", claim, "{}", first, 409)
+	if len(w.history.samples) != 1 || a.Completed != 1 || len(w.sessions) != 0 {
+		t.Fatal("duplicate sample")
+	}
+	w.expire(time.Now().Add(46 * time.Second))
+	send("finish", claim, data, first, 403)
+}

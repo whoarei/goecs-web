@@ -46,10 +46,12 @@ type tester struct {
 	base    *url.URL
 	client  *http.Client
 	verbose bool
+	claim   string // stable only for the current managed round
 }
 
 var inviteKey = regexp.MustCompile(`^[a-zA-Z0-9_-]{16,128}$`)
 var invalidInvite = errors.New("邀请无效或已过期，请重新复制链接")
+var transportFailure = errors.New("连接失败或中断，请检查测速服务是否已开启、流量额度和网络路径")
 
 func readInvite() (string, error) {
 	fd := int(os.Stdin.Fd())
@@ -118,6 +120,9 @@ func (t *tester) call(ctx context.Context, op, key string, body io.Reader, lengt
 	}
 	req.Header.Set("User-Agent", "GoECS-Speedtest/2")
 	req.Header.Set("Cache-Control", "no-store")
+	if (op == "next" || op == "finish") && t.claim != "" {
+		req.Header.Set("X-Goecs-Claim", t.claim)
+	}
 	if op == "start" {
 		req.Header.Set("X-Goecs-Test", "cli")
 	}
@@ -155,6 +160,8 @@ func (t *tester) call(ctx context.Context, op, key string, body io.Reader, lengt
 			return errors.New("测速过于频繁，请稍后再试")
 		case 422:
 			return errors.New("传输或读数不完整，服务器未保存本次结果")
+		case 502, 503, 504:
+			return transportFailure
 		default:
 			return fmt.Errorf("服务器返回 HTTP %d，测速未确认", res.StatusCode)
 		}
@@ -185,7 +192,7 @@ func netFailure(err error) error {
 	if errors.As(err, &invalid) || errors.As(err, &mismatch) || errors.As(err, &expired) {
 		return errors.New("HTTPS 证书校验失败")
 	}
-	return errors.New("连接失败或中断，请检查测速服务是否已开启、流量额度和网络路径")
+	return transportFailure
 }
 
 func printReport(r report, jsonMode bool) {
