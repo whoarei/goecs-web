@@ -1,7 +1,6 @@
 package server
 
 import (
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -48,11 +47,8 @@ func TestWebUsername(t *testing.T) {
 	t.Setenv("WEB_USERNAME", "operator")
 	t.Setenv("WEB_PASSWORD", strings.Repeat("x", 20))
 	for _, name := range []string{"admin", "operator"} {
-		r := httptest.NewRequest("GET", "/", nil)
-		r.SetBasicAuth(name, os.Getenv("WEB_PASSWORD"))
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, r)
-		if (name == "admin" && w.Code != 401) || (name == "operator" && w.Code != 200) {
+		w := loginRequest(s, name, os.Getenv("WEB_PASSWORD"), true, nil)
+		if (name == "admin" && w.Code != 401) || (name == "operator" && w.Code != 303) {
 			t.Errorf("%s: %d", name, w.Code)
 		}
 	}

@@ -27,12 +27,15 @@ aside{position:fixed;inset:0 auto 0 0;z-index:5;display:flex;flex-direction:colu
 .brand{display:flex;align-items:center;gap:10px;min-height:var(--top);padding:0 6px;font-size:20px;letter-spacing:-.5px}
 .brand strong{flex:1}
 nav{display:grid;gap:5px;padding:12px 0 18px}
-nav button,aside .link{background:none;color:#d5e4eb;border:0}
-nav button{padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
-nav button:hover,aside .link:hover{background:#203d4f;color:white}
+nav button,#logout button,aside .link{background:none;color:#d5e4eb;border:0}
+nav button,#logout button{padding:12px 14px;text-align:left;display:flex;align-items:center;gap:12px;font-size:15px}
+nav button:hover,#logout button:hover,aside .link:hover{background:#203d4f;color:white}
 nav .new{color:#80ead5}
 nav button[aria-current=page]{background:#18434b;color:#8debd9}
 .version{margin-top:auto;border-top:1px solid #294352;padding:16px 6px;color:#9ec4cf;font-size:12px}
+#logout{margin-top:auto;padding-bottom:10px}
+#logout button{width:100%}
+#logout+.version{margin-top:0}
 #closeNav,#shade{display:none}
 .workspace{margin-left:var(--nav);min-width:0}
 aside[hidden]~.workspace{margin-left:0}

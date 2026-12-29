@@ -17,6 +17,7 @@ type server struct {
 	enginePath string
 	speedtest  *librespeed.Service
 	workers    sync.WaitGroup
+	sessions   sessionStore
 
 	// mu guards the state, the current run's cancellation and the last plan edit.
 	mu    sync.Mutex
@@ -44,6 +45,9 @@ func Serve(ctx context.Context) error {
 	defer cancel()
 	s := &server{ctx: ctx, enginePath: path, speedtest: librespeed.New(ctx, ".")}
 	defer s.speedtest.Close()
+	if err := s.sessions.load(); err != nil {
+		return err
+	}
 	if err := s.restore(); err != nil {
 		return err
 	}

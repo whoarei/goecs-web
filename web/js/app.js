@@ -175,9 +175,16 @@ const escapeHTML=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const badge=s=>'<span class="pill '+(['ok','running','waiting'].includes(s)?'':'warn')+'">'+escapeHTML(statusLabel(s))+'</span>'
 async function api(url,body,signal){
  const res=await fetch('/'+url,{method:body?'POST':'GET',headers:{'X-Goecs':'1'},body:JSON.stringify(body),signal})
+ if(res.status===401){
+  location.reload()
+  throw Error('login_required')
+ }
  if(!res.ok)throw Error(await res.text())
  return res.text()
 }
+
+// Recheck the session after restoring a page from the back/forward cache.
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 
 function render(){
  if(lastSaved.language!==ui.language){

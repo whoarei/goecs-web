@@ -35,7 +35,7 @@ EOF
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
 	req := httptest.NewRequest("POST", "/run", strings.NewReader(`{"Items":["ping","tcp","speed"]}`))
-	req.SetBasicAuth("tester", "fixture")
+	req.AddCookie(loginCookie(t, s))
 	req.Header.Set("X-Goecs", "1")
 	resp := httptest.NewRecorder()
 	s.ServeHTTP(resp, req)

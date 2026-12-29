@@ -3,6 +3,7 @@ package web
 
 import (
 	"embed"
+	"html/template"
 	"net/http"
 	"path"
 	"strings"
@@ -11,16 +12,18 @@ import (
 //go:embed index.html
 var index []byte
 
-//go:embed js/*.js css/*.css locales/*.json vendor/i18next.min.js vendor/i18next.LICENSE
+var dashboard = template.Must(template.New("dashboard").Parse(string(index)))
+
+//go:embed login.html js/*.js css/*.css locales/*.json vendor/i18next.min.js vendor/i18next.LICENSE
 var assets embed.FS
 
 // ServeAsset keeps the public URLs independent of the source directories.
 // It returns false for API requests.
-func ServeAsset(w http.ResponseWriter, r *http.Request) bool {
+func ServeAsset(w http.ResponseWriter, r *http.Request, requireLogin bool) bool {
 	switch r.URL.Path {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(index)
+		dashboard.Execute(w, requireLogin)
 	case "/i18next.min.js", "/i18next.LICENSE":
 		http.ServeFileFS(w, r, assets, "vendor"+r.URL.Path)
 	case "/i18n.js", "/app.js", "/dashboard.js", "/forms.js", "/parameters.js", "/cleanup.js", "/schedules.js", "/calendar.js", "/history.js", "/history-data.js", "/bandwidth.js", "/analysis.js":

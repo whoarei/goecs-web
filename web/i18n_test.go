@@ -86,6 +86,13 @@ func TestTranslationReferences(t *testing.T) {
 	for _, m := range regexp.MustCompile(`data-i18n="([^"]+)"`).FindAllSubmatch(index, -1) {
 		check("index.html", string(m[1]))
 	}
+	for lang, messages := range loginMessages {
+		for _, key := range strings.Fields("language auto username password title remember submit show hide invalid failed") {
+			if messages[key] == "" {
+				t.Errorf("login missing %s for %s", key, lang)
+			}
+		}
+	}
 	files, err := fs.Glob(assets, "js/*.js")
 	if err != nil {
 		t.Fatal(err)

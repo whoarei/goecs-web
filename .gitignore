@@ -1,5 +1,7 @@
 /data/
 /.env
+/.goecs-sessions
+/.goecs-sessions.tmp
 /goecs
 /speedtest-backend
 /ip2region_v*.xdb

@@ -13,6 +13,7 @@ func TestAPI(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("WEB_USERNAME", "")
 	t.Setenv("WEB_PASSWORD", "test")
+	cookie := loginCookie(t, s)
 	for _, tc := range []struct {
 		path, body string
 		code       int
@@ -34,7 +35,7 @@ func TestAPI(t *testing.T) {
 		if w.Code != 401 {
 			t.Fatal(w.Code)
 		}
-		r.SetBasicAuth("admin", "test")
+		r.AddCookie(cookie)
 		w = httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != 403 {
@@ -99,14 +100,19 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
+	cookie := loginCookie(t, s)
 	for _, path := range []string{"/", "/i18next.min.js", "/i18n.js", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/calendar.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/bandwidth.js", "/analysis.js", "/analysis.css", "/librespeed.js", "/librespeed.css"} {
 		req := httptest.NewRequest("GET", path, nil)
 		resp := httptest.NewRecorder()
 		s.ServeHTTP(resp, req)
-		if resp.Code != 401 {
+		if path == "/" {
+			if resp.Code != 200 || !strings.Contains(resp.Body.String(), `action="/login"`) || strings.Contains(resp.Body.String(), "/app.js") {
+				t.Fatal("expected only the login page")
+			}
+		} else if resp.Code != 401 {
 			t.Fatal("asset bypassed authentication", path)
 		}
-		req.SetBasicAuth("tester", "fixture")
+		req.AddCookie(cookie)
 		resp = httptest.NewRecorder()
 		s.ServeHTTP(resp, req)
 		if resp.Code != 200 || resp.Body.Len() == 0 {
@@ -142,6 +148,7 @@ func TestLocaleAssets(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("WEB_USERNAME", "tester")
 	t.Setenv("WEB_PASSWORD", "fixture")
+	cookie := loginCookie(t, s)
 	for _, lang := range []string{"zh-CN", "zh-TW", "en", "ja", "ko", "unknown"} {
 		req := httptest.NewRequest("GET", "/locales/"+lang+".json", nil)
 		w := httptest.NewRecorder()
@@ -149,7 +156,7 @@ func TestLocaleAssets(t *testing.T) {
 		if w.Code != 401 {
 			t.Fatalf("%s bypassed authentication", lang)
 		}
-		req.SetBasicAuth("tester", "fixture")
+		req.AddCookie(cookie)
 		w = httptest.NewRecorder()
 		s.ServeHTTP(w, req)
 		if lang == "unknown" {

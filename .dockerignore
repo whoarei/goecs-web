@@ -11,6 +11,7 @@
 !internal/librespeed/public/*
 !web/*.go
 !web/index.html
+!web/login.html
 !web/js/*.js
 !web/css/*.css
 !web/locales/*.json

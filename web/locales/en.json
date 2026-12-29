@@ -1,5 +1,17 @@
 {
+  "login": {
+    "title": "Sign in to your dashboard",
+    "username": "Username",
+    "password": "Password",
+    "show": "Show password",
+    "hide": "Hide password",
+    "remember": "Stay signed in for 30 days",
+    "submit": "Sign in",
+    "invalid": "Incorrect username or password. Try again.",
+    "failed": "Couldn’t update your session. Try again later."
+  },
   "nav": {
+    "logout": "Sign out",
     "librespeed": "Speed test server",
     "dashboard": "Benchmarks",
     "new": "New run",

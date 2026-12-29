@@ -1,7 +1,6 @@
 package server
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -18,16 +17,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if token := os.Getenv("WEB_PASSWORD"); token != "" {
-		u, p, _ := r.BasicAuth()
-		if u != loginName() || subtle.ConstantTimeCompare([]byte(p), []byte(token)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Basic realm="GoECS"`)
-			http.Error(w, "login_required", 401)
-			return
-		}
+	w.Header().Set("Referrer-Policy", "same-origin")
+	requireLogin := os.Getenv("WEB_PASSWORD") != ""
+	if requireLogin && !s.sessions.authorize(w, r) {
+		return
 	}
 
-	if web.ServeAsset(w, r) {
+	if web.ServeAsset(w, r, requireLogin) {
 		return
 	}
 
