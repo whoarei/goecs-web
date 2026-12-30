@@ -114,7 +114,7 @@ func (r Runner) attempt(ctx context.Context, dir, key string, f *os.File) (Resul
 	cmd := exec.CommandContext(ctx, r.Binary, r.flags(key)...)
 	cmd.Dir = dir
 	for _, v := range os.Environ() {
-		if !strings.HasPrefix(v, "WEB_PASSWORD=") && !strings.HasPrefix(v, "WEB_USERNAME=") && !strings.HasPrefix(v, "PWD=") {
+		if !strings.HasPrefix(v, "WEB_PASSWORD=") && !strings.HasPrefix(v, "WEB_PASSWORD_HASH=") && !strings.HasPrefix(v, "WEB_USERNAME=") && !strings.HasPrefix(v, "PWD=") {
 			cmd.Env = append(cmd.Env, v)
 		}
 	}

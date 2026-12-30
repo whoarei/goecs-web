@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"goecs-web/internal/password"
 	"goecs-web/internal/speedtestproto"
 )
 
@@ -45,7 +46,8 @@ func settings() (config, string) {
 		c.addr = "127.0.0.1:8989"
 	}
 	addr, err := netip.ParseAddrPort(c.addr)
-	if err != nil || addr.Port() == 0 || !addr.Addr().IsLoopback() && len(os.Getenv("WEB_PASSWORD")) < 16 {
+	protected := password.Valid(os.Getenv("WEB_PASSWORD_HASH"))
+	if err != nil || addr.Port() == 0 || !addr.Addr().IsLoopback() && !protected {
 		return c, "config"
 	}
 	if p := os.Getenv("SPEEDTEST_PROXY"); p != "" {
@@ -55,7 +57,7 @@ func settings() (config, string) {
 		}
 		c.proxy = c.proxy.Unmap()
 	}
-	if c.gate != "" && (!filepath.IsAbs(c.gate) || !addr.Addr().IsLoopback() || !c.proxy.IsLoopback() || len(os.Getenv("WEB_PASSWORD")) < 16) {
+	if c.gate != "" && (!filepath.IsAbs(c.gate) || !addr.Addr().IsLoopback() || !c.proxy.IsLoopback() || !protected) {
 		return c, "config"
 	}
 	if c.origin == "" && addr.Addr().IsLoopback() {

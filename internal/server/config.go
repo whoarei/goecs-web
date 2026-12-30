@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"goecs-web/internal/password"
 )
 
 func loginName() string {
@@ -43,12 +45,12 @@ func listenAddress() (string, error) {
 	if name := loginName(); strings.ContainsAny(name, ":\r\n") || strings.TrimSpace(name) == "" {
 		return "", fmt.Errorf("invalid WEB_USERNAME")
 	}
-	password, set := os.LookupEnv("WEB_PASSWORD")
-	if !net.ParseIP(host).IsLoopback() && len(password) < 16 {
-		return "", fmt.Errorf("set WEB_PASSWORD (16+ bytes)")
+	if _, legacy := os.LookupEnv("WEB_PASSWORD"); legacy {
+		return "", fmt.Errorf("WEB_PASSWORD is no longer supported; run configure-password on the environment file")
 	}
-	if password == "" && (set || configured) {
-		return "", fmt.Errorf("WEB_PASSWORD is required")
+	hash, set := os.LookupEnv("WEB_PASSWORD_HASH")
+	if (set || configured || legacy != "" || !net.ParseIP(host).IsLoopback()) && !password.Valid(hash) {
+		return "", fmt.Errorf("a valid Argon2id WEB_PASSWORD_HASH is required")
 	}
 	return net.JoinHostPort(host, port), nil
 }

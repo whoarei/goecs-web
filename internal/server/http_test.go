@@ -12,7 +12,7 @@ import (
 func TestAPI(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("WEB_USERNAME", "")
-	t.Setenv("WEB_PASSWORD", "test")
+	usePassword(t)
 	cookie := loginCookie(t, s)
 	for _, tc := range []struct {
 		path, body string
@@ -99,7 +99,7 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 	s := newTestServer(t)
 	var page string
 	t.Setenv("WEB_USERNAME", "tester")
-	t.Setenv("WEB_PASSWORD", "fixture")
+	usePassword(t)
 	cookie := loginCookie(t, s)
 	for _, path := range []string{"/", "/i18next.min.js", "/i18n.js", "/app.css", "/app.js", "/forms.js", "/parameters.js", "/parameters.css", "/cleanup.js", "/dashboard.js", "/schedules.js", "/calendar.js", "/schedules.css", "/history.js", "/history.css", "/history-data.js", "/bandwidth.js", "/analysis.js", "/analysis.css", "/librespeed.js", "/librespeed.css"} {
 		req := httptest.NewRequest("GET", path, nil)
@@ -147,7 +147,7 @@ func TestEmbeddedAssetsAndNavigation(t *testing.T) {
 func TestLocaleAssets(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("WEB_USERNAME", "tester")
-	t.Setenv("WEB_PASSWORD", "fixture")
+	usePassword(t)
 	cookie := loginCookie(t, s)
 	for _, lang := range []string{"zh-CN", "zh-TW", "en", "ja", "ko", "unknown"} {
 		req := httptest.NewRequest("GET", "/locales/"+lang+".json", nil)

@@ -18,7 +18,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
-	requireLogin := os.Getenv("WEB_PASSWORD") != ""
+	requireLogin := os.Getenv("WEB_PASSWORD_HASH") != ""
 	if requireLogin && !s.sessions.authorize(w, r) {
 		return
 	}

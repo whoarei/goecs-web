@@ -20,7 +20,7 @@ cd goecs-web
 
 ### Linux 原生安装
 
-需要 systemd、curl、unzip、tar、gzip、openssl、ca-certificates、coreutils 和 sed。安装时会从 GitHub 下载并校验 GoECS、LibreSpeed 和离线 IP 数据。公网测速请先阅读[测速服务器](#测速服务器)。
+需要 systemd、curl、unzip、tar、gzip、ca-certificates、coreutils 和 sed。安装时会从 GitHub 下载并校验 GoECS、LibreSpeed 和离线 IP 数据。公网测速请先阅读[测速服务器](#测速服务器)。
 
 **从源码安装**需先用 Go 1.26.3 或更高版本构建。先运行客户端构建脚本再编译 Web，服务端会内置四个可执行文件。若跳过该脚本，干净源码构建只能提供网页测速。Docker 构建自动执行此步骤。已有对应架构的 `goecs-web-linux-amd64.tar.gz` 或 `goecs-web-linux-arm64.tar.gz` 时，解压到独立空目录，跳过构建。
 
@@ -29,7 +29,7 @@ sh build-clients.sh
 CGO_ENABLED=0 go build -trimpath -o goecs-web .
 ```
 
-在 `install.sh` 所在目录执行安装，看到 `active` 后即可[登录](#登录)。
+首次安装时在终端输入两次密码（16–1024 字节），输入时不回显。升级时会转换旧版自动生成的密码，保留原账号、端口和测评数据。在 `install.sh` 所在目录执行安装，看到 `active` 后即可[登录](#登录)。
 
 ```sh
 sudo sh install.sh
@@ -40,19 +40,13 @@ sudo systemctl is-active goecs-web
 
 在 [compose.yaml](compose.yaml) 所在目录执行。首次构建需访问 Docker Hub、Alpine 软件源和 GitHub，宿主机无需安装 Go，容器无需特权模式。
 
-以下命令用 OpenSSL 生成随机密码，保留已有的 `.env`。也可以手动将 [env.example](env.example) 复制为 `.env`，填好 `WEB_PASSWORD` 后只执行最后两行。
+在项目目录执行。首次使用时按提示输入两次密码。已有的配置和数据目录会保留，旧版自动生成的密码会原地转换。请先运行配置命令再启动服务。
 
 ```sh
-if [ ! -e .env ]; then
-  (
-    set -e
-    umask 077
-    password=$(openssl rand -hex 20)
-    sed '/^WEB_PASSWORD=/d' env.example > .env
-    printf 'WEB_PASSWORD=%s\n' "$password" >> .env
-  )
-fi
-docker compose up -d --build
+if [ ! -e .env ]; then install -m600 env.example .env; fi
+docker compose build web
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD:/config" web configure-password /config/.env
+docker compose up -d
 docker compose ps
 ```
 
@@ -62,7 +56,7 @@ docker compose ps
 
 工作台使用网页登录，沿用原有用户名和密码。默认只允许本机访问。**请勿将 HTTP 服务端口直接开放到公网。** 远程访问请使用 SSH 隧道或 HTTPS 反向代理。
 
-1. **找到密码。** 默认用户名为 `admin`，首次安装生成的随机密码在 `WEB_PASSWORD` 一行。原生安装用 `sudoedit /etc/goecs-web.env` 查看，Docker 打开项目目录下的 `.env`。
+1. **准备登录。** 默认用户名为 `admin`，使用安装时设置或升级前保存的密码。服务端配置只保存 Argon2id 加盐哈希，无法从中读回原密码。忘记密码时可[重置密码](#配置与维护)。
 2. **远程访问时建立 SSH 隧道。** 在自己的电脑上执行下面的命令，将 `user@host` 换成服务器的 SSH 登录地址，保持终端打开。浏览器和服务在同一台机器上时跳过这步。
 
    ```sh
@@ -336,7 +330,23 @@ HTTPS 反代示例使用 `SPEEDTEST_URL=https://speed.example.org` 和 `SPEEDTES
 | `WEB_HOST` | `127.0.0.1` | 宿主机 IP，不带协议或端口。容器内部固定监听 `0.0.0.0:8787` |
 | `WEB_PORT` | `8787` | 宿主机 TCP 端口，原生安装建议选用 1024 以上的空闲端口 |
 | `WEB_USERNAME` | `admin` | 登录用户名，不能包含冒号 |
-| `WEB_PASSWORD` | 无固定密码 | 建议用 `openssl rand -hex 20` 生成。容器和非回环监听至少需要 16 字节 |
+| `WEB_PASSWORD_HASH` | 必填 | 由 `configure-password` 或 `reset-password` 写入，保留外层单引号以防 Compose 展开美元符号 |
+
+**重置密码。** 在可信终端按安装方式执行对应命令，输入新密码并重启服务。重新生成哈希会让所有旧会话失效。密码请另存到密码管理器。
+
+```sh
+# Linux 原生
+sudo /opt/goecs-web/goecs-web reset-password /etc/goecs-web.env
+sudo systemctl restart goecs-web
+
+# Docker Compose
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD:/config" web reset-password /config/.env
+docker compose up -d
+```
+
+**从旧版升级。** 使用上面的安装步骤。`configure-password` 支持旧版脚本生成的 `WEB_PASSWORD` 和不含转义的单引号值，原子替换为 `WEB_PASSWORD_HASH`。已经转换的配置再次执行不会重新生成哈希。若旧密码包含复杂引号或变量展开，请核对配置后用新版程序的 `reset-password` 重新输入实际密码，再继续升级。旧密码不足 16 字节时请设置新密码。旧版备份可能含有原始密码，请单独保护。服务拒绝启动时请检查是否仍设置了 `WEB_PASSWORD`，或哈希为空、格式不正确。
+
+自动化安装可通过标准输入传入单行密码。`goecs-web hash-password` 只输出哈希，`configure-password FILE` 初始化空的 `WEB_PASSWORD_HASH=`，`reset-password FILE` 用于主动更换。不要在命令行参数、日志或版本库中记录密码或哈希。
 
 </details>
 
@@ -344,7 +354,7 @@ HTTPS 反代示例使用 `SPEEDTEST_URL=https://speed.example.org` 和 `SPEEDTES
 <summary>备份、升级与回退</summary>
 
 1. 停止服务，备份配置文件和测评数据。`state.json` 保存设置、计划、历史和摘要，各轮目录保存原始文件。`.goecs-sessions` 单独记录有效会话，恢复旧备份时请排除该文件，避免恢复已退出的会话。不要让多个实例共用同一数据目录。
-2. 更新源码或解压新版安装包。原生安装需重新构建或换用新版 `goecs-web`，再执行 `sudo sh install.sh`，已有配置会保留。Docker 保留 `.env` 和 `./data`，执行 `docker compose up -d --build`。
+2. 更新源码或解压新版安装包。原生安装需重新构建或换用新版 `goecs-web`，再执行 `sudo sh install.sh`，已有配置会保留。Docker 按上方 [Docker Compose](#docker-compose) 的顺序重新构建、转换配置并启动。
 3. 登录后核对计划和历史。升级时会从本地保留的旧测速报告提取带宽摘要，无需重新测速。
 
 从单计划版本升级时，已保存的计划会迁移为「原定时计划」，保留开关和时间。缺少参数快照的旧计划会按上表的初始值补齐，旧历史不补写参数。旧程序无法完整保留新计划和参数，回退时需同时恢复旧程序和升级前的数据备份。

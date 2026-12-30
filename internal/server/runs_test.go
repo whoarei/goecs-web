@@ -16,7 +16,7 @@ func TestRunSummaries(t *testing.T) {
 	// Emit a report in each step's working directory without running GoECS.
 	const script = `#!/bin/sh
 set -eu
-test -z "${WEB_USERNAME-}${WEB_PASSWORD-}"
+test -z "${WEB_USERNAME-}${WEB_PASSWORD-}${WEB_PASSWORD_HASH-}"
 cat >report.json <<'EOF'
 {
   "text": "电信武汉 40 | 电信上海 9999 |\n成功率: 98%\nNode 90 Mbps 234 Mbps 20 ms",
@@ -33,7 +33,7 @@ EOF
 		t.Fatal(err)
 	}
 	t.Setenv("WEB_USERNAME", "tester")
-	t.Setenv("WEB_PASSWORD", "fixture")
+	usePassword(t)
 	req := httptest.NewRequest("POST", "/run", strings.NewReader(`{"Items":["ping","tcp","speed"]}`))
 	req.AddCookie(loginCookie(t, s))
 	req.Header.Set("X-Goecs", "1")

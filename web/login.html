@@ -63,6 +63,7 @@ button{cursor:pointer;justify-content:center;border:0;background:none;color:#627
  </header>
  <h1 data-label="title">Sign in to your dashboard</h1>
  {{if eq .Status 401}}<p role="alert" data-label="invalid">Incorrect username or password. Try again.</p>{{end}}
+ {{if eq .Status 429}}<p role="alert" data-label="busy">Too many sign-in attempts. Try again in 30 seconds.</p>{{end}}
  {{if eq .Status 500}}<p role="alert" data-label="failed">Couldn’t update your session. Try again later.</p>{{end}}
  <form method="post" action="/login" id="login">
   <label for="username" data-label="username">Username</label>

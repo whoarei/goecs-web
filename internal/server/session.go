@@ -4,14 +4,15 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
+	"goecs-web/internal/password"
 	"goecs-web/web"
 )
 
@@ -26,6 +27,36 @@ const (
 type sessionStore struct {
 	mu      sync.Mutex
 	expires map[string]int64
+	login   loginGuard
+}
+
+// There is one dashboard account. Bound Argon2 memory to one verification
+// at a time without blocking existing sessions, even behind a reverse proxy.
+type loginGuard struct {
+	mu       sync.Mutex
+	failures int
+	until    time.Time
+}
+
+func (g *loginGuard) check(user, plain string, now time.Time) (accepted bool, retry int) {
+	if !g.mu.TryLock() {
+		return false, 1
+	}
+	defer g.mu.Unlock()
+	if !now.Before(g.until) {
+		g.failures = 0
+		g.until = now.Add(30 * time.Second)
+	}
+	if g.failures >= 5 {
+		return false, int((g.until.Sub(now) + time.Second - 1) / time.Second)
+	}
+	if !password.Verify(os.Getenv("WEB_PASSWORD_HASH"), []byte(plain)) || user != loginName() {
+		g.failures++
+		return false, 0
+	}
+	g.failures = 0
+	g.until = time.Time{}
+	return true, 0
 }
 
 func (s *sessionStore) load() error {
@@ -42,7 +73,7 @@ func (s *sessionStore) load() error {
 // Bind each random ID to this account and host. Rotating either credential
 // invalidates outstanding cookies without storing a password verifier.
 func sessionKey(r *http.Request, id string) string {
-	mac := hmac.New(sha256.New, []byte(os.Getenv("WEB_PASSWORD")))
+	mac := hmac.New(sha256.New, []byte(os.Getenv("WEB_PASSWORD_HASH")))
 	mac.Write([]byte(loginName() + "\x00" + r.Host + "\x00" + id))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -145,8 +176,13 @@ func (s *sessionStore) change(w http.ResponseWriter, r *http.Request, c *http.Co
 			return
 		}
 		remember := r.PostForm.Get("remember") == "1"
-		ok := subtle.ConstantTimeCompare([]byte(r.PostForm.Get("password")), []byte(os.Getenv("WEB_PASSWORD")))
-		if ok != 1 || r.PostForm.Get("username") != loginName() {
+		ok, retry := s.login.check(r.PostForm.Get("username"), r.PostForm.Get("password"), time.Now())
+		if retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(retry))
+			web.Login(w, http.StatusTooManyRequests, remember)
+			return
+		}
+		if !ok {
 			web.Login(w, http.StatusUnauthorized, remember)
 			return
 		}

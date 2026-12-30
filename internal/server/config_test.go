@@ -1,14 +1,10 @@
 package server
 
-import (
-	"os"
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestWebAddress(t *testing.T) {
 	t.Setenv("WEB_USERNAME", "")
-	t.Setenv("WEB_PASSWORD", strings.Repeat("x", 16))
+	usePassword(t)
 	for _, tc := range []struct{ host, port, legacy, want string }{
 		{"", "", "", "127.0.0.1:8787"},
 		{"", "9876", "", "127.0.0.1:9876"},
@@ -31,23 +27,28 @@ func TestWebAddress(t *testing.T) {
 	}
 	t.Setenv("WEB_PORT", "8787")
 	t.Setenv("WEB_HOST", "0.0.0.0")
-	t.Setenv("WEB_PASSWORD", "short")
+	t.Setenv("WEB_PASSWORD_HASH", fixturePassword)
 	if _, err := listenAddress(); err == nil {
-		t.Fatal("accepted a short password on all interfaces")
+		t.Fatal("accepted a raw password on all interfaces")
 	}
 	t.Setenv("WEB_HOST", "127.0.0.1")
-	t.Setenv("WEB_PASSWORD", "")
+	t.Setenv("WEB_PASSWORD_HASH", "")
 	if _, err := listenAddress(); err == nil {
 		t.Fatal("accepted an empty configured password")
+	}
+	usePassword(t)
+	t.Setenv("WEB_PASSWORD", fixturePassword)
+	if _, err := listenAddress(); err == nil {
+		t.Fatal("legacy password still accepted")
 	}
 }
 
 func TestWebUsername(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("WEB_USERNAME", "operator")
-	t.Setenv("WEB_PASSWORD", strings.Repeat("x", 20))
+	usePassword(t)
 	for _, name := range []string{"admin", "operator"} {
-		w := loginRequest(s, name, os.Getenv("WEB_PASSWORD"), true, nil)
+		w := loginRequest(s, name, fixturePassword, true, nil)
 		if (name == "admin" && w.Code != 401) || (name == "operator" && w.Code != 303) {
 			t.Errorf("%s: %d", name, w.Code)
 		}

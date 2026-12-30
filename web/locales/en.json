@@ -7,6 +7,7 @@
     "hide": "Hide password",
     "remember": "Stay signed in for 30 days",
     "submit": "Sign in",
+    "busy": "Too many sign-in attempts. Try again in 30 seconds.",
     "invalid": "Incorrect username or password. Try again.",
     "failed": "Couldn’t update your session. Try again later."
   },

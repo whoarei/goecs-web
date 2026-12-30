@@ -9,6 +9,10 @@ if [ ! -f goecs-web ]; then
 fi
 if [ ! -f goecs ]; then sh engine.sh; fi
 sh librespeed.sh
+if [ ! -f /etc/goecs-web.env ]; then
+ install -m600 env.example /etc/goecs-web.env
+fi
+./goecs-web configure-password /etc/goecs-web.env
 install -d /opt/goecs-web
 for f in goecs goecs-web speedtest-backend ip2region_v4.xdb ip2region_v6.xdb; do
  mode=755
@@ -16,14 +20,6 @@ for f in goecs goecs-web speedtest-backend ip2region_v4.xdb ip2region_v6.xdb; do
  install -m"$mode" "$f" "/opt/goecs-web/$f.new"
  mv "/opt/goecs-web/$f.new" "/opt/goecs-web/$f"
 done
-if [ ! -f /etc/goecs-web.env ]; then
- (
-  umask 077
-  password=$(openssl rand -hex 20)
-  sed '/^WEB_PASSWORD=/d' env.example > /etc/goecs-web.env
-  printf 'WEB_PASSWORD=%s\n' "$password" >> /etc/goecs-web.env
- )
-fi
 cat >/etc/systemd/system/goecs-web.service <<'EOF'
 [Unit]
 Description=GoECS Web

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"goecs-web/internal/password"
 )
 
 func fixture(t *testing.T) *window {
@@ -200,11 +202,15 @@ func TestConfig(t *testing.T) {
 	t.Setenv("SPEEDTEST_URL", "https://example.net")
 	t.Setenv("SPEEDTEST_TLS_CERT", "")
 	t.Setenv("SPEEDTEST_TLS_KEY", "")
-	t.Setenv("WEB_PASSWORD", "")
+	t.Setenv("WEB_PASSWORD_HASH", "invalid")
 	if _, e := settings(); e != "config" {
 		t.Fatal("public service without a private dashboard")
 	}
-	t.Setenv("WEB_PASSWORD", rand.Text())
+	encoded, err := password.Hash([]byte(rand.Text()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WEB_PASSWORD_HASH", encoded)
 	if _, e := settings(); e != "config" {
 		t.Fatal("missing TLS")
 	}

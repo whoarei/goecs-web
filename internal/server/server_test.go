@@ -13,7 +13,7 @@ import (
 func newTestServer(t *testing.T) *server {
 	t.Helper()
 	t.Chdir(t.TempDir())
-	t.Setenv("WEB_PASSWORD", "")
+	t.Setenv("WEB_PASSWORD_HASH", "")
 	// Tests never invoke the real benchmark engine.
 	s := &server{ctx: t.Context(), enginePath: "/bin/false", speedtest: librespeed.New(t.Context(), ".")}
 	t.Cleanup(s.speedtest.Close)

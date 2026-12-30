@@ -9,7 +9,21 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"goecs-web/internal/password"
 )
+
+const fixturePassword = "fixture + %= & password "
+
+func usePassword(t *testing.T) string {
+	t.Helper()
+	hash, err := password.Hash([]byte(fixturePassword))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WEB_PASSWORD_HASH", hash)
+	return hash
+}
 
 func loginRequest(s *server, username, password string, remember bool, prior *http.Cookie) *httptest.ResponseRecorder {
 	form := url.Values{"username": {username}, "password": {password}}
@@ -28,7 +42,7 @@ func loginRequest(s *server, username, password string, remember bool, prior *ht
 
 func loginCookie(t *testing.T, s *server) *http.Cookie {
 	t.Helper()
-	w := loginRequest(s, loginName(), os.Getenv("WEB_PASSWORD"), true, nil)
+	w := loginRequest(s, loginName(), fixturePassword, true, nil)
 	cookies := w.Result().Cookies()
 	if w.Code != 303 || w.Header().Get("Location") != "/" || len(cookies) != 1 {
 		t.Fatalf("login failed: %d", w.Code)
@@ -53,7 +67,7 @@ func TestFormLogin(t *testing.T) {
 		t.Fatal("logout offered in local password-free mode")
 	}
 	t.Setenv("WEB_USERNAME", "operator")
-	t.Setenv("WEB_PASSWORD", "fixture + %= & ")
+	usePassword(t)
 	for _, path := range []string{"/", "/login"} {
 		w := sessionRequest(s, "GET", path, nil)
 		if w.Code != 200 || w.Header().Get("WWW-Authenticate") != "" || w.Header().Get("Cache-Control") != "no-store" {
@@ -73,7 +87,7 @@ func TestFormLogin(t *testing.T) {
 	}
 	for _, path := range []string{"/state", "/app.js", "/file?id=1&key=basic&file=report.json", "/librespeed", "/.goecs-sessions"} {
 		req := httptest.NewRequest("GET", path, nil)
-		req.SetBasicAuth(loginName(), os.Getenv("WEB_PASSWORD"))
+		req.SetBasicAuth(loginName(), fixturePassword)
 		req.Header.Set("X-Goecs", "1")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
@@ -97,10 +111,10 @@ func TestFormLogin(t *testing.T) {
 
 func TestSessionRestartExpiryAndLogout(t *testing.T) {
 	s := newTestServer(t)
-	t.Setenv("WEB_PASSWORD", "private-fixture")
+	original := usePassword(t)
 	first, second := loginCookie(t, s), loginCookie(t, s)
 	stored, err := os.ReadFile(sessionFile)
-	if err != nil || bytes.Contains(stored, []byte(first.Value)) || bytes.Contains(stored, []byte(os.Getenv("WEB_PASSWORD"))) {
+	if err != nil || bytes.Contains(stored, []byte(first.Value)) || bytes.Contains(stored, []byte(original)) || bytes.Contains(stored, []byte(fixturePassword)) {
 		t.Fatal("invalid session persistence")
 	}
 	if info, err := os.Stat(sessionFile); err != nil || info.Mode().Perm() != 0600 {
@@ -123,9 +137,9 @@ func TestSessionRestartExpiryAndLogout(t *testing.T) {
 		t.Fatal("deadline must be absolute and exclusive")
 	}
 	check(&http.Cookie{Name: first.Name, Value: first.Value + "x"}, 401)
-	t.Setenv("WEB_PASSWORD", "new-fixture")
+	usePassword(t) // a new salt also revokes the old session
 	check(first, 401)
-	t.Setenv("WEB_PASSWORD", "private-fixture")
+	t.Setenv("WEB_PASSWORD_HASH", original)
 	if sessionRequest(s, "GET", "/logout", first).Code != 405 {
 		t.Fatal("logout must require POST")
 	}
@@ -142,7 +156,7 @@ func TestSessionRestartExpiryAndLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(first, 401)
-	w = loginRequest(s, loginName(), os.Getenv("WEB_PASSWORD"), false, second)
+	w = loginRequest(s, loginName(), fixturePassword, false, second)
 	replacement := w.Result().Cookies()[0]
 	if replacement.MaxAge != 0 || !replacement.Expires.IsZero() || replacement.Value == second.Value {
 		t.Fatal("expected a rotated browser-session cookie")
@@ -154,7 +168,7 @@ func TestSessionRestartExpiryAndLogout(t *testing.T) {
 func TestSessionOriginAndTransport(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("WEB_USERNAME", "operator")
-	t.Setenv("WEB_PASSWORD", "test")
+	usePassword(t)
 	h := http.NewCrossOriginProtection().Handler(s)
 	for _, path := range []string{"/login", "/logout"} {
 		r := httptest.NewRequest("POST", path, nil)
@@ -166,7 +180,7 @@ func TestSessionOriginAndTransport(t *testing.T) {
 		}
 	}
 	for _, target := range []string{"https://example.com/login", "/login"} {
-		r := httptest.NewRequest("POST", target, strings.NewReader("username=operator&password=test&remember=1"))
+		r := httptest.NewRequest("POST", target, strings.NewReader("username=operator&password="+url.QueryEscape(fixturePassword)+"&remember=1"))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		r.Header.Set("Origin", "https://example.com")
 		if r.TLS == nil {
@@ -198,7 +212,7 @@ func TestSessionOriginAndTransport(t *testing.T) {
 
 func TestFailedSessionUpdate(t *testing.T) {
 	s := newTestServer(t)
-	t.Setenv("WEB_PASSWORD", "fixture")
+	usePassword(t)
 	c := loginCookie(t, s)
 	if err := os.Mkdir(sessionFile+".tmp", 0700); err != nil {
 		t.Fatal(err)
@@ -206,5 +220,34 @@ func TestFailedSessionUpdate(t *testing.T) {
 	w := sessionRequest(s, "POST", "/logout", c)
 	if w.Code != 500 || w.Header().Get("Set-Cookie") != "" || sessionRequest(s, "GET", "/state", c).Code != 200 {
 		t.Fatal("failed write changed the active session or reported success")
+	}
+}
+
+func TestLoginLimits(t *testing.T) {
+	s := newTestServer(t)
+	hash := usePassword(t)
+	first := loginCookie(t, s)
+	g := &s.sessions.login
+	busy := func() {
+		t.Helper()
+		w := loginRequest(s, loginName(), fixturePassword, true, nil)
+		if w.Code != 429 || w.Header().Get("Retry-After") == "" || w.Header().Get("Set-Cookie") != "" {
+			t.Fatal("expected rate-limited response without cookie")
+		}
+		if sessionRequest(s, "GET", "/state", first).Code != 200 {
+			t.Fatal("blocked a valid session")
+		}
+	}
+	g.mu.Lock()
+	busy()
+	g.mu.Unlock()
+	for i := 0; i < 5; i++ {
+		if w := loginRequest(s, loginName(), hash, true, nil); w.Code != 401 {
+			t.Fatal("verifier is not a password")
+		}
+	}
+	busy()
+	if ok, retry := g.check(loginName(), fixturePassword, g.until); !ok || retry != 0 {
+		t.Fatal("lockout did not expire")
 	}
 }

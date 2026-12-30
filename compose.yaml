@@ -14,7 +14,7 @@ services:
         protocol: tcp
     environment:
       WEB_USERNAME: "${WEB_USERNAME:-admin}"
-      WEB_PASSWORD: ${WEB_PASSWORD:?Set WEB_PASSWORD in .env}
+      WEB_PASSWORD_HASH: "${WEB_PASSWORD_HASH:-}"
       SPEEDTEST_ADDR: "0.0.0.0:8989"
       SPEEDTEST_URL: "${SPEEDTEST_URL:-http://127.0.0.1:8989}"
       SPEEDTEST_PROXY: "${SPEEDTEST_PROXY:-}"
