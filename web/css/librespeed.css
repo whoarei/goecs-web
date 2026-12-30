@@ -49,7 +49,9 @@
 .lsDownload{color:var(--teal);font-weight:600}
 .lsUpload{color:#365ec4;font-weight:600}
 #lsChart{margin-top:20px}
-#lsChart svg{display:block;width:100%;height:125px;overflow:visible}
+#lsChart>p{color:var(--ink);font-size:14px;font-weight:600}
+#lsChart .trendPlot{cursor:crosshair;touch-action:pan-y}
+#lsChart .trendTime{word-break:keep-all;text-wrap:balance}
 #lsLog button{font-size:13px;padding:5px 10px}
 @media(max-width:1150px){
  .lsFigures{grid-template-columns:repeat(3,minmax(0,1fr))}

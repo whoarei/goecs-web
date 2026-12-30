@@ -152,6 +152,7 @@
     "jitter": "ジッター ms",
     "count": "件数",
     "traffic": "通信量",
+    "timing": "遅延 {{ping}} ms · ジッター {{jitter}} ms",
     "trend": "速度推移 · 直近 60 件"
   },
   "board": {

@@ -152,6 +152,7 @@
     "jitter": "Jitter ms",
     "count": "Samples",
     "traffic": "Traffic",
+    "timing": "Latency {{ping}} ms · Jitter {{jitter}} ms",
     "trend": "Speed trend · Last 60 tests"
   },
   "board": {

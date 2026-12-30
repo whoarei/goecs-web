@@ -152,6 +152,7 @@
     "jitter": "지터 ms",
     "count": "표본 수",
     "traffic": "데이터 사용량",
+    "timing": "지연 {{ping}} ms · 지터 {{jitter}} ms",
     "trend": "속도 추이 · 최근 60회"
   },
   "board": {

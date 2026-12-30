@@ -243,21 +243,20 @@ const libreView=(()=>{
   }).join('')
   return '<table><thead><tr>'+labels.map(l=>'<th scope="col">'+esc(strings(l))+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
  }
- function chart(samples){
+ let trend=[],chartWidth=0
+ function drawChart(){
   const el=$('lsChart')
-  el.hidden=samples.length<2
-  if(el.hidden)return
-  const data=samples.slice(0,60).reverse()
-  const high=Math.max(1,Math.ceil(Math.max(...data.flatMap(s=>[s.Download,s.Upload]))))
-  const lines=['Download','Upload'].map(key=>{
-   const points=data.map((s,i)=>[6+i*888/(data.length-1),108-99*s[key]/high])
-   return '<g class="ls'+key+'"><polyline fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke" points="'+points.join(' ')+'"/>'+
-    points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="currentColor"><title>'+esc(displayClock.time(new Date(data[i].At)))+' · '+data[i][key]+' Mbps</title></circle>').join('')+'</g>'
+  el.hidden=trend.length<2
+  if(el.hidden){el.replaceChildren();return}
+  chartWidth=el.clientWidth
+  historyView.graph(el,trend,[
+   {label:t('metric.download'),color:colors[0],get:s=>s.Download},
+   {label:t('metric.upload'),color:colors[1],get:s=>s.Upload}
+  ],'Mbps',strings('trend'),strings('empty'),{
+   width:Math.max(260,chartWidth),height:chartWidth>600?252:206,
+   tick:s=>displayClock.time(new Date(s.At)).slice(5),
+   note:s=>t('ls.timing',{ping:s.Ping.toFixed(2),jitter:s.Jitter.toFixed(2)})
   })
-  const short=s=>displayClock.time(new Date(s.At)).slice(5,16)
-  el.innerHTML='<div class="row"><b>'+esc(strings('trend'))+'</b><div class="cluster"><span class="lsDownload">↓ '+esc(strings('down'))+'</span><span class="lsUpload">↑ '+esc(strings('up'))+'</span></div></div>'+
-   '<small>'+high+' Mbps</small><svg viewBox="0 0 900 114" preserveAspectRatio="none" role="img" aria-label="'+esc(strings('trend'))+'"><path d="M0 9H900M0 58H900M0 108H900" stroke="#dce6eb" stroke-dasharray="4 5"/>'+lines.join('')+'</svg>'+
-   '<div class="row"><small>'+short(data[0])+'</small><small>'+short(data.at(-1))+'</small></div>'
  }
  function records(){
   const today=displayClock.time(new Date()).slice(0,10)
@@ -267,7 +266,8 @@ const libreView=(()=>{
   $('lsGroups').innerHTML=data.length?table(libreStats.group(data),true):''
   $('lsEmpty').hidden=data.length!==0
   $('lsLog').hidden=data.length===0
-  chart(data)
+  trend=data.slice(0,60).reverse()
+  drawChart()
   const pages=Math.max(1,Math.ceil(data.length/15))
   pageIndex=Math.min(pageIndex,pages-1)
   text('Page',(pageIndex+1)+' / '+pages)
@@ -351,6 +351,10 @@ const libreView=(()=>{
   for(const id of ['Range','Hours','Place','Carrier','Filter'])$('ls'+id).onchange=()=>{pageIndex=0;records()}
   $('lsPrev').onclick=()=>{pageIndex--;records()}
   $('lsNext').onclick=()=>{pageIndex++;records()}
+  new ResizeObserver(()=>{
+   const el=$('lsChart')
+   if(visible&&!el.hidden&&el.clientWidth!==chartWidth)drawChart()
+  }).observe($('lsChart'))
   setInterval(()=>{if(visible&&!document.hidden)load()},2500)
   setInterval(tick,1000)
  }

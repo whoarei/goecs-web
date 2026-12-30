@@ -152,6 +152,7 @@
     "jitter": "抖動 ms",
     "count": "樣本數",
     "traffic": "總流量",
+    "timing": "延遲 {{ping}} ms · 抖動 {{jitter}} ms",
     "trend": "速度趨勢 · 最近 60 次"
   },
   "board": {

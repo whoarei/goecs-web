@@ -341,6 +341,7 @@ const historyView=(()=>{
    line.setAttribute('visibility',active?'visible':'hidden')
    line.setAttribute('transform','translate('+x(current)+' 0)')
    when.textContent=describe?describe(r,current):tick(r)+' · '+(current===runs.length-1?t('metric.latest'):t('metric.sample',{count:current+1}))
+   if(options.note)when.textContent+=' · '+options.note(r)
    labels.forEach((b,j)=>{
     const v=values[j][current],dot=line.children[j+1]
     dot.setAttribute('display',v==null?'none':'inline')
