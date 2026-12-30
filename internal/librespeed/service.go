@@ -98,11 +98,12 @@ type Service struct {
 }
 
 type Options struct {
-	Minutes   int // 0 keeps the same byte ceiling but removes the time limit.
-	LimitMiB  int64
-	Clients   int
-	AutoQueue bool
-	Plan      speedtestproto.Plan
+	Minutes      int  // Without AutoDuration, 0 removes only the time limit.
+	AutoDuration bool `json:",omitempty"`
+	LimitMiB     int64
+	Clients      int
+	AutoQueue    bool
+	Plan         speedtestproto.Plan
 }
 
 type window struct {
@@ -254,7 +255,7 @@ func (s *Service) change(action, id string, opt Options) string {
 	if s.ctx.Err() != nil {
 		return "closed"
 	}
-	if opt.Minutes < 0 || opt.Minutes > 1440 {
+	if opt.Minutes < 0 || opt.Minutes > 1440 || opt.AutoDuration && (action != "open" || opt.Minutes != 0) {
 		return "invalid"
 	}
 	switch action {

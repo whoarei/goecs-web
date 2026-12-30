@@ -83,7 +83,13 @@ func preparePlan(opt *Options, now time.Time) string {
 	if p.StartAt != nil && (p.StartAt.Before(now.Add(-time.Minute)) || p.StartAt.After(now.Add(24*time.Hour))) {
 		return "invalidStart"
 	}
-	if opt.Minutes > 0 && planEnd(*p, now).After(now.Add(time.Duration(opt.Minutes)*time.Minute)) {
+	required := planEnd(*p, now).Sub(now)
+	if opt.AutoDuration {
+		// Reserve setup time before rounding up, even when the plan spans days.
+		const setup = 30 * time.Minute
+		hours := (required + setup + time.Hour - 1) / time.Hour
+		opt.Minutes = int(hours) * 60
+	} else if opt.Minutes > 0 && required > time.Duration(opt.Minutes)*time.Minute {
 		return "shortWindow"
 	}
 	return ""

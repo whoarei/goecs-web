@@ -34,7 +34,17 @@ const libreStats=(()=>{
  }
  return {filter,group,places}
 })()
-if(typeof module!=='undefined')module.exports=libreStats
+// Mirror preparePlan for the preview. The server recalculates at open time.
+function libreWindow(p,now,minutes){
+ const offset=p.StartAt?(Date.parse(p.StartAt)-now)/1000:0
+ const minInterval=Math.max(p.DownloadSeconds+p.UploadSeconds+9,p.Count>6?100:0)
+ if(p.Count>1&&p.IntervalSeconds<minInterval)return {problem:'invalidInterval'}
+ if(!Number.isFinite(offset)||offset < -60||offset>86400)return {problem:'invalidStart'}
+ const seconds=Math.max(0,offset)+(p.Count-1)*p.IntervalSeconds+p.DownloadSeconds+p.UploadSeconds+6
+ const hours=Math.ceil((seconds+30*60)/3600)
+ return {seconds,hours,problem:minutes>0&&seconds>minutes*60?'shortWindow':''}
+}
+if(typeof module!=='undefined')module.exports={...libreStats,libreWindow}
 
 const libreView=(()=>{
  let status,deadline=0,ticket=0,working=false,fetching=false,rows=[],pageIndex=0,visible=false,stampKey='',feedback
@@ -60,31 +70,35 @@ const libreView=(()=>{
   return [h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ')
  }
  function planInput(){
-  const p={Count:Number($('lsCount').value),IntervalSeconds:Number($('lsEvery').value)*Number($('lsUnit').value),
+  const p={Count:Number($('lsCount').value),
+   IntervalSeconds:$('lsEvery').disabled?0:Number($('lsEvery').value)*Number($('lsUnit').value),
    DownloadSeconds:Number($('lsDown').value),UploadSeconds:Number($('lsUp').value),
    Network:$('lsNetwork').value==='custom'?$('lsBind').value.trim():''}
   if($('lsWhen').value==='at'&&$('lsStartAt').value)p.StartAt=new Date($('lsStartAt').value).toISOString()
   return p
  }
  function preview(){
-  $('lsCustom').hidden=$('lsMinutes').disabled=$('lsDuration').value!=='-1'
+  const mode=$('lsDuration').value
+  $('lsCustom').hidden=$('lsMinutes').disabled=mode!=='-1'
   $('lsStartField').hidden=$('lsStartAt').disabled=$('lsWhen').value!=='at'
   $('lsBindField').hidden=$('lsBind').disabled=$('lsNetwork').value!=='custom'
   $('lsEvery').disabled=$('lsUnit').disabled=Number($('lsCount').value)<=1
   $('lsEvery').max=86400/Number($('lsUnit').value)
-  const p=planInput()
-  const time=Number($('lsDuration').value)
-  const limit=time<0?Number($('lsMinutes').value):time
-  const offset=p.StartAt?(Date.parse(p.StartAt)-Date.now())/1000:0
-  const total=(p.Count-1)*p.IntervalSeconds+p.DownloadSeconds+p.UploadSeconds+6
-  const interval=p.DownloadSeconds+p.UploadSeconds+9
-  let problem=''
-  if(p.Count>1&&(p.IntervalSeconds<interval||(p.Count>6&&p.IntervalSeconds<100)))problem='invalidInterval'
-  else if(offset < -60||offset>86400)problem='invalidStart'
-  else if(limit&&total+Math.max(0,offset)>limit*60)problem='shortWindow'
-  text('Estimate',problem?strings(problem):t('ls.estimate',{span:duration(total)}))
+  const windowOptions=mode==='auto'?{AutoDuration:true}:{Minutes:Number(mode==='-1'?$('lsMinutes').value:mode)}
+  const invalid=['Count','Every','Down','Up','StartAt'].map(id=>$('ls'+id)).find(el=>!el.disabled&&!el.validity.valid)
+  const plan=invalid?null:planInput()
+  const {seconds,hours,problem}=invalid?{problem:invalid.id==='lsStartAt'?'invalidStart':'invalidPlan'}:libreWindow(plan,Date.now(),windowOptions.Minutes)
+  const span=hours?hours+' h':''
+  const label=strings('autoDuration')+(hours?' · '+span:'')
+  if($('lsAutoDuration').textContent!==label)text('AutoDuration',label)
+  let hint
+  if(problem==='shortWindow')hint=t('ls.shortEstimate',{span})
+  else if(problem)hint=strings(problem)
+  else if(mode==='auto')hint=t('ls.autoEstimate',{span})
+  else hint=t('ls.estimate',{span:duration(plan.StartAt?Math.ceil(seconds/60)*60:seconds)})
+  if($('lsEstimate').textContent!==hint)text('Estimate',hint)
   $('lsEstimate').classList.toggle('danger',!!problem)
-  return !problem
+  if(!problem)return {...windowOptions,Plan:plan}
  }
  let manualID=''
  function hideCommand(){
@@ -196,6 +210,7 @@ const libreView=(()=>{
   text('Used',units(s.Used)+(on?' / '+units(s.LimitMiB*1048576):''))
   tick()
   $('lsOpen').hidden=on||!!s.Disabled
+  if(!$('lsOpen').hidden&&$('lsWhen').value==='at')preview()
   $('lsControls').hidden=!on
   $('lsCurrent').hidden=!on
   $('lsJoin').hidden=!on
@@ -323,10 +338,9 @@ const libreView=(()=>{
   $('lsDevices').onclick=operate
   $('lsOpen').onsubmit=e=>{
    e.preventDefault()
-   const minutes=Number($('lsDuration').value)
-   if(!preview())return
-   load({Action:'open',Minutes:minutes<0?Number($('lsMinutes').value):minutes,LimitMiB:Number($('lsLimit').value),Clients:Number($('lsClients').value),
-    AutoQueue:$('lsAutoQueue').checked,Plan:planInput()})
+   const options=preview()
+   if(!options)return
+   load({Action:'open',...options,LimitMiB:Number($('lsLimit').value),Clients:Number($('lsClients').value),AutoQueue:$('lsAutoQueue').checked})
   }
   $('lsExtend').onclick=()=>load({Action:'extend',ID:status.ID,Minutes:15})
   $('lsClose').onclick=()=>load({Action:'close',ID:status.ID})

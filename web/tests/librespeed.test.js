@@ -1,12 +1,33 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {group,filter,places}=require('../js/librespeed.js')
+const {group,filter,places,libreWindow}=require('../js/librespeed.js')
 const now=Date.parse('2026-12-25T23:00:00Z')
 const row=(hour,speed,ISP='A')=>({
  At:new Date(now+(hour-23)*3600000).toISOString(),Country:'中国',Province:'上海市',City:'上海市',ISP,
  Download:speed,Upload:speed/2,Ping:10,Jitter:1
 })
 const options={now,days:1,hours:'all',time:d=>d.toISOString()}
+
+const plan={Count:100,IntervalSeconds:900,DownloadSeconds:8,UploadSeconds:8}
+test('automatic opening uses start-to-start intervals, setup time and whole hours',()=>{
+ assert.deepEqual(libreWindow(plan,now),{seconds:99*900+22,hours:26,problem:''})
+ assert.equal(libreWindow({...plan,Count:1},now).hours,1)
+ const halfHour={...plan,Count:2,IntervalSeconds:1778}
+ assert.equal(libreWindow(halfHour,now).hours,1)
+ assert.equal(libreWindow({...halfHour,UploadSeconds:9},now).hours,2)
+ const start=delta=>new Date(now+delta).toISOString()
+ assert.equal(libreWindow({...halfHour,StartAt:start(1)},now).hours,2)
+ assert.equal(libreWindow({...halfHour,StartAt:start(-30000)},now).seconds,1800)
+ assert.equal(libreWindow({...plan,Count:1000,IntervalSeconds:86400,StartAt:start(86400000)},now).hours,24001)
+})
+
+test('short manual windows show the automatic suggestion while unlimited and invalid plans keep their rules',()=>{
+ assert.deepEqual(libreWindow(plan,now,1440),{seconds:89122,hours:26,problem:'shortWindow'})
+ assert.equal(libreWindow({...plan,Count:96},now,1440).problem,'')
+ assert.equal(libreWindow(plan,now,0).problem,'')
+ assert.equal(libreWindow({...plan,IntervalSeconds:99},now).problem,'invalidInterval')
+ assert.equal(libreWindow({...plan,StartAt:new Date(now+86400001).toISOString()},now).problem,'invalidStart')
+})
 
 test('filter clients by stable ID, even after a rename, without mixing legacy and web tests',()=>{
  const old=row(19,5)

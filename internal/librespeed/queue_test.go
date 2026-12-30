@@ -213,6 +213,53 @@ func TestValidatePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPlanDuration(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name            string
+		count, interval int
+		wait            time.Duration
+		hours           int
+	}{
+		{"single", 1, 900, 0, 1},
+		{"hundred tests", 100, 900, 0, 26},
+		{"exactly 30 minutes spare", 2, 1778, 0, 1},
+		{"one second short", 2, 1779, 0, 2},
+		{"scheduled start", 2, 1778, time.Millisecond, 2},
+		{"just started", 2, 1779, -time.Second, 2},
+		{"longest plan", 1000, 86400, 24 * time.Hour, 24001},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := speedtestproto.Plan{Count: tc.count, IntervalSeconds: tc.interval, DownloadSeconds: 8, UploadSeconds: 8}
+			if tc.wait != 0 {
+				start := now.Add(tc.wait)
+				p.StartAt = &start
+			}
+			opt := Options{AutoDuration: true, Plan: p}
+			if problem := preparePlan(&opt, now); problem != "" || opt.Minutes != tc.hours*60 {
+				t.Fatalf("got %d minutes, %q, want %d hours", opt.Minutes, problem, tc.hours)
+			}
+		})
+	}
+}
+
+func TestManualPlanDuration(t *testing.T) {
+	now := time.Now()
+	opt := Options{Plan: speedtestproto.Plan{Count: 100, IntervalSeconds: 900, DownloadSeconds: 8, UploadSeconds: 8}}
+	if problem := preparePlan(&opt, now); problem != "" || opt.Minutes != 0 {
+		t.Fatal("unlimited window changed")
+	}
+	opt.Minutes = 1440
+	if problem := preparePlan(&opt, now); problem != "shortWindow" {
+		t.Fatalf("expected shortWindow, got %q", problem)
+	}
+	opt.Plan.Count = 96
+	if problem := preparePlan(&opt, now); problem != "" || opt.Minutes != 1440 {
+		t.Fatal("manual window should not add setup time")
+	}
+}
+
 func TestCommandOneUseAndIsolation(t *testing.T) {
 	w := queuedWindow(t)
 	for _, bad := range []string{"http://example.com", "https://example.org'bad", "https://a/$HOME", "https://example.test;id"} {

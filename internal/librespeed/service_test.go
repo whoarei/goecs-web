@@ -259,10 +259,17 @@ func TestOfficialWindow(t *testing.T) {
 		}
 		return st
 	}
-	for i := 0; i < 2; i++ {
-		st := admin(map[string]any{"Action": "open", "Minutes": 1, "LimitMiB": 64, "Clients": 1})
-		if !st.Open || st.Link == "" {
-			t.Fatal("missing link")
+	for i, open := range []map[string]any{
+		{"Action": "open", "Minutes": 1, "LimitMiB": 64, "Clients": 1},
+		{"Action": "open", "AutoDuration": true, "LimitMiB": 64, "Clients": 1,
+			"Plan": map[string]int{"Count": 100, "IntervalSeconds": 900, "DownloadSeconds": 8, "UploadSeconds": 8}},
+	} {
+		st := admin(open)
+		if !st.Open || st.Link == "" || st.Remaining <= 0 {
+			t.Fatal("missing link or expiration")
+		}
+		if i == 1 && st.Minutes != 26*60 {
+			t.Fatalf("automatic window = %d minutes, want 26 hours", st.Minutes)
 		}
 		s.mu.Lock()
 		w := s.window
