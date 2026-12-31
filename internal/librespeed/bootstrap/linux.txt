@@ -9,4 +9,4 @@ u='@ORIGIN@'; k='@CODE@';
 printf 'Authorization: Bearer %s\n' "$k" | curl -qfsS --max-time 120 --connect-timeout 15 -H @- "$u/test/client/linux-$a" -o "$d/probe";
 printf '%s  %s\n' "$h" "$d/probe" | sha256sum -c -;
 chmod 700 "$d/probe";
-printf '%s/test/#%s\n' "$u" "$k" | "$d/probe" --join )
+printf '%s/test/#%s\n' "$u" "$k" | "$d/probe" --join@MODE@ )

@@ -29,13 +29,13 @@ type device struct {
 	Started, Completed        int
 	NextAt                    *time.Time `json:",omitempty"`
 	RedeemBy                  *time.Time `json:",omitempty"`
-	LastSeen                  *time.Time `json:",omitempty"`
 	Last                      *Sample    `json:",omitempty"`
 }
 type agent struct {
 	device
 	code, key string
 	receipt   *receipt
+	bytes     int64
 }
 
 // Kept only in memory to acknowledge a lost response, never to resume a transfer.
@@ -129,7 +129,7 @@ func (w *window) describe(st *status) {
 	}
 }
 
-func (w *window) manage(action, id, name, platform string) (string, string) {
+func (w *window) manage(action, id, name, platform string, background bool) (string, string) {
 	name = strings.TrimSpace(name)
 	if !validLabel(name, 48) {
 		return "", "invalidName"
@@ -142,9 +142,6 @@ func (w *window) manage(action, id, name, platform string) (string, string) {
 			return "", "deviceLimit"
 		}
 		now := time.Now()
-		if !w.expires.IsZero() && planEnd(w.Plan, now).After(w.expires) {
-			return "", "shortWindow"
-		}
 		if name == "" {
 			name = fmt.Sprintf("%s-%02d", platform, len(w.agents)+1)
 		}
@@ -154,7 +151,7 @@ func (w *window) manage(action, id, name, platform string) (string, string) {
 		}
 		a := &agent{device: device{ID: rand.Text(), Platform: platform, Name: name, State: "issued", RedeemBy: &until}, code: rand.Text()}
 		w.agents = append(w.agents, a)
-		return command(w.cfg.origin, platform, a.code), ""
+		return command(w.cfg.origin, platform, a.code, background), ""
 	}
 	for _, a := range w.agents {
 		if a.ID != id {
@@ -197,18 +194,43 @@ func (w *window) enroll(out http.ResponseWriter, r *http.Request) {
 		http.NotFound(out, r)
 		return
 	}
-	if !w.expires.IsZero() && planEnd(w.Plan, now).After(w.expires) {
-		w.stopAgent(a, "expired")
-		http.Error(out, "short_window", 410)
-		return
-	}
 	next := now
 	if w.Plan.StartAt != nil && w.Plan.StartAt.After(now) {
 		next = *w.Plan.StartAt
 	}
 	a.code, a.key = "", rand.Text()
-	a.State, a.NextAt, a.LastSeen, a.RedeemBy = "waiting", &next, &now, nil
-	sendJSON(out, http.StatusOK, speedtestproto.Enrollment{Key: a.key, ID: a.ID, Plan: w.Plan})
+	a.State, a.NextAt, a.RedeemBy = "waiting", &next, nil
+	sendJSON(out, http.StatusOK, speedtestproto.Enrollment{Key: a.key, Progress: w.progress(a, now), Plan: w.Plan})
+}
+
+func (w *window) progress(a *agent, now time.Time) speedtestproto.Progress {
+	p := speedtestproto.Progress{
+		ID: a.ID, Name: a.Name, State: a.State, Started: a.Started, Completed: a.Completed,
+		Now: now, NextAt: a.NextAt, Bytes: a.bytes,
+	}
+	if !w.expires.IsZero() {
+		p.ExpiresAt = &w.expires
+	}
+	if s := a.Last; s != nil {
+		p.Last = &speedtestproto.Reading{At: s.At, Attempt: s.Attempt, Region: s.Region, Metrics: s.Metrics}
+	}
+	return p
+}
+
+// Reading progress never reserves a session, renews a queue slot or spends a round.
+func (w *window) readProgress(out http.ResponseWriter, r *http.Request, ip netip.Addr) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := time.Now()
+	w.expire(now)
+	a := w.byKey(bearer(r))
+	if w.window != w || a == nil {
+		http.Error(out, "expired", http.StatusGone)
+		return
+	}
+	p := w.progress(a, now)
+	p.Exit = lookup(w.cfg.regions, ip)
+	sendJSON(out, http.StatusOK, p)
 }
 
 func sendJSON(out http.ResponseWriter, code int, value any) {
@@ -253,13 +275,14 @@ func (w *window) release(id string, saved bool, now time.Time) {
 	if saved {
 		a.Completed++
 	}
-	a.LastSeen = &now
+	a.bytes += v.sent + v.received
 	if a.Started >= w.Plan.Count {
 		a.State = "done"
 		if a.Completed < a.Started {
 			a.State = "partial"
 		}
-		a.key = ""
+		// A client that lost the final acknowledgement may still read its
+		// result. start rejects any further grants for this device.
 		a.NextAt = nil
 	} else {
 		next := v.start.Add(time.Duration(w.Plan.IntervalSeconds) * time.Second)
@@ -284,9 +307,6 @@ func (w *window) expireAgents(now time.Time) {
 		}
 		if a.RedeemBy != nil && !now.Before(*a.RedeemBy) {
 			w.stopAgent(a, "expired")
-		}
-		if a.State == "waiting" && a.LastSeen != nil && now.Sub(*a.LastSeen) > 60*time.Second {
-			w.stopAgent(a, "offline")
 		}
 	}
 }

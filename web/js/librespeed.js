@@ -129,17 +129,19 @@ const libreView=(()=>{
   text('QueueLine',line.join('    →    '))
   $('lsQueueLine').hidden=!line.length
   const fragments=devices.map(d=>{
-   const state=esc(strings(d.State==='expired'?'codeExpired':d.State))
+   const ready=d.State==='waiting'&&d.NextAt&&Date.parse(d.NextAt)<=Date.now()
+   const state=esc(strings(ready?'ready':d.State==='expired'?'codeExpired':d.State))
    const active=['issued','downloaded','waiting','running','queued'].includes(d.State)
-   const next=d.NextAt||d.RedeemBy
+   const next=ready?null:d.NextAt||d.RedeemBy
    const date=next?'<small>'+esc(strings(d.RedeemBy?'redeem':'nextAt'))+' '+esc(displayClock.time(new Date(next)).slice(5))+'</small>':''
-   const cls=d.State==='running'?'pill':['stopped','partial','offline','expired'].includes(d.State)?'pill warn':'pill closed'
+   const cls=d.State==='running'?'pill':['stopped','partial','expired'].includes(d.State)?'pill warn':'pill closed'
    const r=d.Last
+   const lastTime=r?'<small>'+esc(strings('lastTest'))+' '+esc(displayClock.time(new Date(r.At)).slice(5))+'</small>':''
    const info=r?'<span class="lsLatest">↓ '+r.Download.toFixed(2)+'   ↑ '+r.Upload.toFixed(2)+' Mbps</span><small>'+esc([...libreStats.places(r),r.ISP].filter(Boolean).join(' · '))+'</small>':'—'
    const btn=(op,label,cls='link')=>'<button class="'+cls+'" type="button" data-id="'+esc(d.ID)+'" data-op="'+op+'">'+esc(strings(label))+'</button>'
    return '<div class="lsDevice"><div><b>'+esc(d.Name)+'</b><small>'+esc(sourceName(d.Platform))+' · '+esc(d.ID.slice(0,5))+'</small></div>'+
     '<div><span class="'+cls+'">'+state+'</span>'+date+'</div>'+
-    '<div><b>'+d.Completed+' / '+p.Count+'</b><small>'+esc(strings('completed'))+'</small></div><div>'+info+'</div>'+
+    '<div><b>'+d.Completed+' / '+p.Count+'</b><small>'+esc(strings('completed'))+' · '+esc(t('ls.attempts',{num:d.Started}))+'</small></div><div>'+info+lastTime+'</div>'+
     '<div class="cluster">'+(r?btn('inspect','inspect'):'')+btn('rename','rename')+(active?btn('revoke','revoke','link danger'):'')+'</div></div>'
   }).join('')
   if($('lsDevices').dataset.render!==fragments){
@@ -159,7 +161,7 @@ const libreView=(()=>{
  }
  async function copyCommand(platform){
   hideCommand()
-  const result=await load({Action:'issue',ID:status.ID,Name:$('lsName').value.trim(),Platform:platform})
+  const result=await load({Action:'issue',ID:status.ID,Name:$('lsName').value.trim(),Platform:platform,Background:$('lsBackground').checked})
   if(!result)return
   const command=result.Command
   delete result.Command

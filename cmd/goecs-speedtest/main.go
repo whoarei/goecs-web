@@ -15,11 +15,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"os/signal"
 	"regexp"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"goecs-web/internal/speedtestproto"
@@ -47,11 +50,20 @@ type tester struct {
 	client  *http.Client
 	verbose bool
 	claim   string // stable only for the current managed round
+	log     func(string)
 }
 
 var inviteKey = regexp.MustCompile(`^[a-zA-Z0-9_-]{16,128}$`)
 var invalidInvite = errors.New("邀请无效或已过期，请重新复制链接")
 var transportFailure = errors.New("连接失败或中断，请检查测速服务是否已开启、流量额度和网络路径")
+
+var busy = errors.New("服务器正忙或同一出口已有测速")
+var limited = errors.New("测速频率已达上限")
+var networkUnavailable = errors.New("所选网络不可用")
+
+func isLoopback(host string) bool {
+	return net.ParseIP(host).IsLoopback() || host == "localhost"
+}
 
 func readInvite() (string, error) {
 	fd := int(os.Stdin.Fd())
@@ -73,7 +85,7 @@ func parseInvite(raw string) (*url.URL, string, error) {
 	if err != nil || len(raw) > 4096 || u.Hostname() == "" || u.User != nil || u.EscapedPath() != "/test/" || u.RawQuery != "" || u.ForceQuery || !inviteKey.MatchString(u.Fragment) {
 		return nil, "", errors.New("需要管理页「复制测速链接」得到的完整链接，含 # 后的邀请内容")
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && (net.ParseIP(u.Hostname()).IsLoopback() || u.Hostname() == "localhost")) {
+	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname())) {
 		return nil, "", errors.New("只接受 HTTPS 邀请链接（本机回环调试除外）")
 	}
 	token := u.Fragment
@@ -102,6 +114,9 @@ func newTester(u *url.URL, source string, verbose bool) (*tester, error) {
 }
 
 func (t *tester) message(s string) {
+	if t.log != nil {
+		t.log(s)
+	}
 	if t.verbose {
 		fmt.Fprintln(os.Stderr, s)
 	}
@@ -138,9 +153,23 @@ func (t *tester) call(ctx context.Context, op, key string, body io.Reader, lengt
 	if length > 0 {
 		req.ContentLength = length
 	}
+	// A reset mid-handshake looks like a TCP read failure without a trace.
+	// Only keep the stage, never connect addresses, headers or errors with URLs.
+	var handshake atomic.Bool
+	if op == "next" || op == "progress" || op == "enroll" || op == "finish" {
+		trace := &httptrace.ClientTrace{
+			TLSHandshakeStart: func() { handshake.Store(true) },
+			GotConn:           func(httptrace.GotConnInfo) { handshake.Store(false) },
+		}
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
+	}
 	res, err := t.client.Do(req)
 	if err != nil {
-		return netFailure(err)
+		cause := netFailure(err)
+		if handshake.Load() && errors.Is(cause, transportFailure) {
+			return fmt.Errorf("TLS 握手失败：%w", cause)
+		}
+		return cause
 	}
 	defer res.Body.Close()
 	if (op == "finish" || op == "cancel" || op == "leave") && res.StatusCode == 204 {
@@ -149,19 +178,19 @@ func (t *tester) call(ctx context.Context, op, key string, body io.Reader, lengt
 	pending := res.StatusCode == 202 && (op == "start" || op == "next")
 	if (!pending && res.StatusCode != http.StatusOK) || op == "finish" || op == "cancel" || op == "leave" {
 		switch res.StatusCode {
-		case 403, 404, 410:
-			if op == "start" || op == "next" || op == "enroll" {
+		case 401, 403, 404, 410:
+			if op == "start" || op == "next" || op == "enroll" || op == "progress" {
 				return invalidInvite
 			}
 			return errors.New("邀请或会话无效，请确认服务仍开启、链接完整且出口 IP 未改变")
 		case 409:
-			return errors.New("服务器正忙或同一出口已有测速，请稍后再试")
+			return busy
 		case 429:
-			return errors.New("测速过于频繁，请稍后再试")
+			return limited
 		case 422:
 			return errors.New("传输或读数不完整，服务器未保存本次结果")
-		case 502, 503, 504:
-			return transportFailure
+		case 408, 500, 502, 503, 504:
+			return fmt.Errorf("HTTP %d，%w", res.StatusCode, transportFailure)
 		default:
 			return fmt.Errorf("服务器返回 HTTP %d，测速未确认", res.StatusCode)
 		}
@@ -175,7 +204,7 @@ func (t *tester) call(ctx context.Context, op, key string, body io.Reader, lengt
 			return netFailure(err)
 		}
 		if n != 8<<20 {
-			return errors.New("下载提前中断，请检查网络和剩余流量")
+			return fmt.Errorf("下载提前中断，%w", transportFailure)
 		}
 	} else {
 		if _, err = io.Copy(out, io.LimitReader(res.Body, 8192)); err != nil {
@@ -191,6 +220,27 @@ func netFailure(err error) error {
 	var expired x509.CertificateInvalidError
 	if errors.As(err, &invalid) || errors.As(err, &mismatch) || errors.As(err, &expired) {
 		return errors.New("HTTPS 证书校验失败")
+	}
+	var dns *net.DNSError
+	var network *net.OpError
+	var timeout net.Error
+	switch {
+	case errors.Is(err, context.Canceled):
+		return context.Canceled
+	case errors.As(err, &dns):
+		return fmt.Errorf("DNS 解析失败，%w", transportFailure)
+	case strings.Contains(err.Error(), "TLS handshake timeout"):
+		return fmt.Errorf("TLS 握手超时，%w", transportFailure)
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return fmt.Errorf("TCP 连接被拒绝，%w", transportFailure)
+	case errors.Is(err, syscall.ECONNRESET):
+		return fmt.Errorf("TCP 连接被重置，%w", transportFailure)
+	case errors.As(err, &network) && network.Op == "dial":
+		return fmt.Errorf("TCP 建连失败，%w", transportFailure)
+	case errors.As(err, &timeout) && timeout.Timeout():
+		return fmt.Errorf("请求超时，%w", transportFailure)
+	case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF):
+		return fmt.Errorf("对端提前关闭连接，%w", transportFailure)
 	}
 	return transportFailure
 }
@@ -218,6 +268,7 @@ func printReport(r report, jsonMode bool) {
 
 func execute() int {
 	licenses := flag.Bool("licenses", false, "显示 Go、x/term 和 x/sys 许可")
+	local := localFlags()
 	join := flag.Bool("join", false, "使用一次性接入码，计划由服务器下发")
 	seconds := flag.Int("seconds", 8, "兼容旧服务器的测量秒数，当前版由服务器统一下发")
 	source := flag.String("source", "", "指定本机出站网卡的 IP，默认走系统路由")
@@ -228,6 +279,7 @@ func execute() int {
 	jsonMode := flag.Bool("json", false, "标准输出每轮打印一行 JSON")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "用法：goecs-speedtest [--interface WLAN] [--every 15m --count 4] [--start 19:00] [--json]\n运行后按提示粘贴完整测速邀请链接，也可通过标准输入提供一行。")
+		fmt.Fprintln(os.Stderr, "已接入的设备可运行 goecs-speedtest --resume，或用 --menu 管理计划")
 		flag.PrintDefaults()
 	}
 	for _, s := range os.Args[1:] {
@@ -241,17 +293,10 @@ func execute() int {
 		fmt.Print(goLicense)
 		return 0
 	}
-	if *join {
-		incompatible := false
-		flag.Visit(func(f *flag.Flag) {
-			if f.Name != "join" && f.Name != "json" {
-				incompatible = true
-			}
-		})
-		if incompatible {
-			fmt.Fprintln(os.Stderr, "加入服务器计划时不能另行指定本地计划。")
-			return 2
-		}
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if *join || local.requested() {
+		return local.execute(signalCtx, *join, *jsonMode, *iface, *source)
 	}
 	if flag.NArg() != 0 || *seconds < 3 || *seconds > 15 || *count < 1 || (*count > 1 && *every <= 0) || (*count == 1 && *every != 0) || (*iface != "" && *source != "") {
 		flag.Usage()
@@ -280,11 +325,6 @@ func execute() int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
-	}
-	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	if *join {
-		return runPlan(signalCtx, u, token, *jsonMode)
 	}
 	first, _ := firstSlot(*start, time.Now())
 	return schedule(signalCtx, first, *every, *count, *jsonMode, func(ctx context.Context) (report, error) {

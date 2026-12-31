@@ -60,7 +60,27 @@ type Reply struct {
 	Attempt   int      `json:",omitempty"`
 }
 type Enrollment struct {
+	Progress
 	Key  string
-	ID   string
 	Plan Plan
+}
+
+// Progress is a read-only snapshot for the enrolled device. Now lets it
+// schedule the next attempt locally even if its wall clock differs.
+type Progress struct {
+	ID, Name, State    string
+	Started, Completed int
+	Bytes              int64
+	Exit               Region
+	Now                time.Time
+	NextAt             *time.Time `json:",omitempty"`
+	ExpiresAt          *time.Time `json:",omitempty"`
+	Last               *Reading   `json:",omitempty"`
+}
+
+type Reading struct {
+	At      time.Time
+	Attempt int
+	Region
+	Metrics
 }

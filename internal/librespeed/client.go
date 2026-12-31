@@ -54,6 +54,9 @@ func (w *window) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	case "POST /test/enroll":
 		w.enroll(out, r)
 		return
+	case "POST /test/progress":
+		w.readProgress(out, r, ip)
+		return
 	case "POST /test/leave":
 		w.leave(out, r, ip)
 		return

@@ -11,8 +11,8 @@ Invoke-WebRequest -UseBasicParsing -Uri "$u/test/client/windows-$a" -Headers @{A
 $sha=[Security.Cryptography.SHA256]::Create();
 try{$sum=[BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($p))).Replace('-','')}finally{$sha.Dispose()};
 if($sum -ne $h){throw 'SHA256 mismatch'};
-"$u/test/#$k" | & $p --join;
-if($LASTEXITCODE -ne 0){throw 'Probe stopped or incomplete'}
+"$u/test/#$k" | & $p --join@MODE@;
+if($LASTEXITCODE -notin 0,130){throw 'GoECS client stopped. Check the local plan log.'}
 } finally {
 if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p};
 [IO.Directory]::Delete($d)

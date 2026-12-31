@@ -27,7 +27,14 @@ func (w *window) leave(out http.ResponseWriter, r *http.Request, ip netip.Addr) 
 	defer w.mu.Unlock()
 	key := bearer(r)
 	if a := w.byKey(key); a != nil {
-		w.stopAgent(a, "stopped")
+		// A client leaving the queue is not an administrator revoking a plan.
+		for i, q := range w.queue {
+			if q.owner == a && q.ip == ip {
+				w.dequeue(i)
+				a.State = "waiting"
+				break
+			}
+		}
 	} else if i, q := w.waiting(ip, key); q != nil {
 		w.dequeue(i)
 	}
@@ -71,17 +78,22 @@ func (w *window) start(out http.ResponseWriter, r *http.Request, ip netip.Addr) 
 			http.Error(out, "active", 409)
 			return
 		}
-		a.LastSeen = &now
+		if a.Started >= w.Plan.Count {
+			http.Error(out, "finished", http.StatusGone)
+			return
+		}
 		if a.NextAt != nil && now.Before(*a.NextAt) {
-			sendJSON(out, 202, speedtestproto.Reply{State: "waiting", WaitMS: int(min(10000, max(100, a.NextAt.Sub(now).Milliseconds())))})
+			sendJSON(out, 202, speedtestproto.Reply{State: "waiting", WaitMS: int(max(100, a.NextAt.Sub(now).Milliseconds()))})
 			return
 		}
 		kind = a.Platform
 		for i, v := range w.queue {
 			if v.owner == owner {
 				if v.ip != ip {
-					http.Error(out, "expired", 403)
-					return
+					// The old slot is bound to its source. Rejoin at the tail.
+					w.dequeue(i)
+					a.State = "waiting"
+					break
 				}
 				pos, q = i, v
 				break

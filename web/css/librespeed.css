@@ -10,8 +10,8 @@
 .lsPanel h3{font-size:15px;margin:0}
 .lsConfig,.lsJoin{border-top:1px solid var(--rule);padding-top:16px;margin-top:18px}
 .lsInterval{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end}
-#lsOpen .lsCheck{display:flex;align-items:center;height:40px;gap:8px;color:var(--ink);font-weight:550;font-size:14px}
-#lsOpen .lsCheck input{height:17px;width:17px;margin:0}
+#lsOpen .lsCheck,.lsJoin .lsCheck{display:flex;align-items:center;height:40px;gap:8px;color:var(--ink);font-weight:550;font-size:14px}
+#lsOpen .lsCheck input,.lsJoin .lsCheck input{height:17px;width:17px;margin:0}
 #lsOpen .lsGrid input:not([type=checkbox]),#lsOpen select{width:100%;min-width:0}
 #lsOpen select:disabled,#lsOpen input:disabled{background:#f3f6f8;color:#738592}
 #lsCurrent{color:var(--teal);font-variant-numeric:tabular-nums;font-size:14px;margin-bottom:14px}
@@ -19,6 +19,7 @@
 #lsEstimate:not(.danger){color:var(--muted)}
 .lsJoin .cluster{align-items:end;margin:10px 0 5px}
 .lsJoin label{min-width:155px;flex:1}
+.lsJoin .lsCheck{min-width:0;flex:none}
 #lsName{font-size:14px;color:var(--ink);width:100%}
 .lsCmd{border-color:#acd6cc;color:var(--teal);background:#f0faf7}
 #lsManual{display:block;width:100%;resize:vertical;font:12px/1.5 monospace;border:1px solid var(--rule);border-radius:9px;padding:10px;margin-top:10px}
@@ -62,8 +63,11 @@
  .lsGrid,.lsConfig .lsGrid,.lsDevice{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .lsFigures{grid-template-columns:1fr 1fr}
  .lsFigures>div:nth-child(4){order:5;grid-column:1/-1}
- #lsStartField,#lsBindField,.lsJoin label{grid-column:1/-1;flex-basis:100%}
- .lsJoin button{font-size:13px;flex:1;padding:8px}
+ #lsStartField,#lsBindField{grid-column:1/-1}
+ .lsJoin .cluster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .lsJoin label{min-width:0}
+ .lsJoin .lsCheck{justify-self:end}
+ .lsJoin button{font-size:13px;padding:8px 4px;align-self:stretch}
  .lsInterval{gap:3px}
  #lsOpen .lsInterval select{padding:4px}
  #lsFilter{grid-column:1/-1;max-width:100%}

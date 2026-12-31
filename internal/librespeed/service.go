@@ -200,6 +200,7 @@ func (s *Service) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	var action struct {
 		Action, ID               string
 		DeviceID, Name, Platform string
+		Background               bool
 		Options
 	}
 	switch r.Method {
@@ -221,7 +222,7 @@ func (s *Service) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 			if s.window == nil || action.ID != s.window.id {
 				problem = "changed"
 			} else {
-				cmd, problem = s.window.manage(action.Action, action.DeviceID, action.Name, action.Platform)
+				cmd, problem = s.window.manage(action.Action, action.DeviceID, action.Name, action.Platform, action.Background)
 			}
 		default:
 			problem = s.change(action.Action, action.ID, action.Options)

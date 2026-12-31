@@ -61,7 +61,7 @@ func canBootstrap(origin, os string) bool {
 	return p[os+"-amd64"].size > 0 && p[os+"-arm64"].size > 0
 }
 
-func command(origin, os, code string) string {
+func command(origin, os, code string, background bool) string {
 	if !canBootstrap(origin, os) {
 		return ""
 	}
@@ -73,7 +73,11 @@ func command(origin, os, code string) string {
 	for i, line := range lines {
 		lines[i] = strings.TrimSpace(line)
 	}
-	return strings.NewReplacer("@ORIGIN@", origin, "@CODE@", code,
+	mode := ""
+	if background {
+		mode = " --background"
+	}
+	return strings.NewReplacer("@MODE@", mode, "@ORIGIN@", origin, "@CODE@", code,
 		"@AMD64@", programs()[os+"-amd64"].hash, "@ARM64@", programs()[os+"-arm64"].hash,
 	).Replace(strings.Join(lines, " "))
 }

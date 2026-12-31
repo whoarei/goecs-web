@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -140,7 +139,7 @@ func TestManagedAdmissionAndQuotas(t *testing.T) {
 	if a.Completed != 1 || a.State != "waiting" {
 		t.Fatal("overlap or status")
 	}
-	if _, p := w.manage("rename", a.ID, "Home", ""); p != "" {
+	if _, p := w.manage("rename", a.ID, "Home", "", false); p != "" {
 		t.Fatal(p)
 	}
 	st := w.snapshot("")
@@ -175,7 +174,7 @@ func TestRevokeQueuedAndRunning(t *testing.T) {
 	if second.State != "queued" || b.Started != 0 {
 		t.Fatal("queue counted as a run")
 	}
-	if _, p := w.manage("revoke", b.ID, "", ""); p != "" {
+	if _, p := w.manage("revoke", b.ID, "", "", false); p != "" {
 		t.Fatal(p)
 	}
 	control(t, w, testIP, "next", key2, 410)
@@ -183,7 +182,7 @@ func TestRevokeQueuedAndRunning(t *testing.T) {
 		t.Fatal("unexpected collateral stop")
 	}
 	v := w.sessions[active.Value]
-	w.manage("revoke", a.ID, "", "")
+	w.manage("revoke", a.ID, "", "", false)
 	if v.ctx.Err() == nil || len(w.sessions) != 0 || a.State != "stopped" {
 		t.Fatal("revoke did not interrupt")
 	}
@@ -260,6 +259,20 @@ func TestManualPlanDuration(t *testing.T) {
 	}
 }
 
+func TestBackgroundCommandIsOptIn(t *testing.T) {
+	for _, platform := range []string{"linux", "windows"} {
+		if !canBootstrap("https://speed.example.test", platform) {
+			t.Skip("requires client bundles")
+		}
+		for _, bg := range []bool{false, true} {
+			cmd := command("https://speed.example.test", platform, rand.Text(), bg)
+			if strings.Contains(cmd, "@MODE@") || !strings.Contains(cmd, "--join") || strings.Contains(cmd, "--background") != bg || strings.Contains(cmd, "--autostart") {
+				t.Fatal("unexpected launcher mode")
+			}
+		}
+	}
+}
+
 func TestCommandOneUseAndIsolation(t *testing.T) {
 	w := queuedWindow(t)
 	for _, bad := range []string{"http://example.com", "https://example.org'bad", "https://a/$HOME", "https://example.test;id"} {
@@ -270,7 +283,7 @@ func TestCommandOneUseAndIsolation(t *testing.T) {
 	if !canBootstrap(w.cfg.origin, "linux") {
 		t.Skip("sh build-clients.sh enables binary tests")
 	}
-	cmd, problem := w.manage("issue", "", "example';$name", "linux")
+	cmd, problem := w.manage("issue", "", "example';$name", "linux", false)
 	if problem != "" || cmd == "" || strings.ContainsAny(cmd, "\r\n") || strings.Contains(cmd, "$name") || strings.Contains(cmd, w.secret) {
 		t.Fatal("bad template")
 	}
@@ -298,18 +311,93 @@ func TestCommandOneUseAndIsolation(t *testing.T) {
 		t.Fatal("code failed to expire")
 	}
 }
-func TestLostJobHeartbeat(t *testing.T) {
+func readProgress(t *testing.T, w *window, key string) speedtestproto.Progress {
+	t.Helper()
+	r := httptest.NewRequest("POST", "/test/progress", nil)
+	r.Header.Set("Authorization", "Bearer "+key)
+	out := httptest.NewRecorder()
+	w.ServeHTTP(out, r)
+	var p speedtestproto.Progress
+	if out.Code != 200 || json.Unmarshal(out.Body.Bytes(), &p) != nil || bytes.Contains(out.Body.Bytes(), []byte(key)) {
+		t.Fatalf("invalid progress response, HTTP %d", out.Code)
+	}
+	return p
+}
+
+func TestResumeWithoutHeartbeat(t *testing.T) {
 	w := queuedWindow(t)
+	w.expires = time.Now().Add(26 * time.Hour)
 	a := register(t, w)
 	key := a.key
-	w.expire(time.Now().Add(61 * time.Second))
-	control(t, w, testIP, "next", key, 410)
-	if a.State != "offline" {
-		t.Fatal("client not released")
+	control(t, w, testIP, "progress", w.secret, 410)
+	w.busy = true
+	control(t, w, testIP, "next", key, 202)
+	w.expire(time.Now().Add(queueTTL + time.Second))
+	if a.State != "waiting" || len(w.queue) != 0 {
+		t.Fatal("stale queue slot retained")
 	}
-	// Late queue entries are limited to the original address.
-	if _, q := w.waiting(netip.MustParseAddr("127.0.0.1"), key); q != nil {
-		t.Fatal("stale waiter")
+	control(t, w, testIP, "next", key, 202)
+	control(t, w, testIP, "leave", key, 204)
+	if len(w.queue) != 0 || a.State != "waiting" {
+		t.Fatal("pause failed to release queue slot")
+	}
+	w.busy = false
+	_, c := control(t, w, testIP, "next", key, 200)
+	v := w.sessions[c.Value]
+	v.pings, v.sent, v.received = 8, 8*mib, 2*mib
+	v.start = time.Now().Add(-10 * time.Second)
+	request(t, w, 204, "finish", testIP, "", c, `{"Download":36,"Upload":4,"Ping":122,"Jitter":3.5}`)
+	control(t, w, testIP, "leave", key, 204)
+	w.expire(time.Now().Add(18 * time.Hour))
+	p := readProgress(t, w, key)
+	if p.ID != a.ID || p.Started != 1 || p.Completed != 1 || p.Bytes != 10*mib || p.Last == nil || p.Last.Download != 36 || p.NextAt == nil || !p.ExpiresAt.Equal(w.expires) {
+		t.Fatal("progress not retained")
+	}
+	w.readyAt, a.NextAt = time.Time{}, nil
+	ip := "192.0.2.15:3210"
+	last, c := control(t, w, ip, "next", key, 200)
+	if last.Attempt != 2 {
+		t.Fatal("lost position")
+	}
+	request(t, w, 204, "cancel", ip, "", c, "")
+	if p = readProgress(t, w, key); p.State != "partial" || p.Started != 2 || p.Completed != 1 {
+		t.Fatal("terminal status not available")
+	}
+	control(t, w, ip, "next", key, 410)
+	w.manage("revoke", a.ID, "", "", false)
+	control(t, w, ip, "progress", key, 410)
+}
+
+func TestLateEnrollmentAndLocalWait(t *testing.T) {
+	w := queuedWindow(t)
+	w.expires = time.Now().Add(time.Minute)
+	w.Plan.IntervalSeconds = 3600
+	future := time.Now().Add(30 * time.Minute)
+	w.Plan.StartAt = &future
+	if canBootstrap(w.cfg.origin, "linux") {
+		if _, problem := w.manage("issue", "", "", "linux", false); problem != "" {
+			t.Fatal(problem)
+		}
+	}
+	a := register(t, w)
+	r, _ := control(t, w, testIP, "next", a.key, 202)
+	if r.State != "waiting" || r.WaitMS < 1700000 || a.Started != 0 {
+		t.Fatal("unexpected heartbeat or grant")
+	}
+	key := a.key
+	w.expire(w.expires)
+	control(t, w, testIP, "progress", key, 410)
+}
+
+func TestQueueAddressChangeRejoinsAtTail(t *testing.T) {
+	w := queuedWindow(t)
+	a, b := register(t, w), register(t, w)
+	w.busy = true
+	control(t, w, testIP, "next", a.key, 202)
+	control(t, w, "192.0.2.7:1234", "next", b.key, 202)
+	r, _ := control(t, w, "192.0.2.8:1234", "next", a.key, 202)
+	if len(w.queue) != 2 || r.Position != 2 || w.queue[0].owner != b || w.queue[1].owner != a {
+		t.Fatal("a changed source must not inherit the old position")
 	}
 }
 
